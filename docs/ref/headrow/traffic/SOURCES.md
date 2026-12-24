@@ -1,0 +1,6 @@
+- bus4.jpg: File:Bus at temporary bus stops, Headrow, Leeds (16th December 2019).jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Bus_at_temporary_bus_stops,_Headrow,_Leeds_(16th_December_2019).jpg  (looked at only, not shipped)
+- bus6.jpg: File:First Leeds bus in green livery on the Headrow, Leeds (22nd February 2018).jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:First_Leeds_bus_in_green_livery_on_the_Headrow,_Leeds_(22nd_February_2018).jpg  (looked at only, not shipped)
+- bus0.jpg: File:First Leeds Electric 63580 - ML73 EAF.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:First_Leeds_Electric_63580_-_ML73_EAF.jpg  (looked at only, not shipped)
+- bus1.jpg: File:Leeds Electric StreetDeck Electroliner.png (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Leeds_Electric_StreetDeck_Electroliner.png  (looked at only, not shipped)
+- bus5.jpg: File:Volvo Wright Eclipse Urban YJ08 CDN Leeds TheHeadrow.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Volvo_Wright_Eclipse_Urban_YJ08_CDN_Leeds_TheHeadrow.jpg  (looked at only, not shipped)
+- bus2.jpg: File:Wright StreetDeck SL67 VXC Leeds TheHeadrow.jpg (CC BY-SA 4.0) https://commons.wikimedia.org/wiki/File:Wright_StreetDeck_SL67_VXC_Leeds_TheHeadrow.jpg  (looked at only, not shipped)

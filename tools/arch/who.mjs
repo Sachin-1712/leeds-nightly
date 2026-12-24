@@ -1,0 +1,6 @@
+// which mesh paints a pixel? node tools/arch/who.mjs t38 0.5 0.8
+import {CHROME,ANGLE} from '../chrome.mjs';
+import p from 'puppeteer-core';import {serve} from '../serve.mjs';const[,,v,x,y]=process.argv;
+const b=await p.launch({executablePath:CHROME,headless:true,args:[ANGLE,'--enable-gpu','--ignore-gpu-blocklist']}),s=await serve();
+try{const g=await b.newPage();await g.setViewport({width:800,height:450});await g.goto(s.url+'?cap&nobake');await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:55000});
+console.log(await g.evaluate((v,x,y)=>{const L=LEEDS,{GP,AP}=L;L.size(800,450,1);/^t/.test(v)?L.tour(+v.slice(1)):L.look(...eval('['+v+']'));const c=document.createElement('canvas');c.width=800;c.height=450;const q=c.getContext('2d',{willReadFrequently:true}),px=()=>{L.draw(1);q.drawImage(document.querySelector('#v canvas'),0,0,800,450);return[...q.getImageData(x*800-1,y*450-1,3,3).data].reduce((a,b)=>a+b,0)};px();const a=px(),o=[];const M=[];L.scene.traverse(m=>{if(m.isMesh&&m.visible)M.push(m)});for(const m of M){m.visible=false;const d=Math.abs(px()-a);m.visible=true;if(d>40)o.push((m.userData.zone||'')+'/'+m.name+' '+d)}return a+' '+o.join(', ')},v,+x,+y))}finally{await b.close();s.close()}

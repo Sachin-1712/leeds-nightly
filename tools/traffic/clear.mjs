@@ -1,0 +1,8 @@
+// pavement width (kerb to nearest wall) along The Headrow, for placing furniture
+import {load} from './load.mjs';import fs from 'fs';const t=await load("export * from './src/city/terrain.js';export {atKerb,LAMPS,HEADS,POSTS,CROSSINGS} from './src/city/streetplan.js'");const D=JSON.parse(fs.readFileSync('docs/data/headrow.json'));
+const inP=(P,x,y)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+export const wide=(x,n)=>{const p=t.atKerb(x,n,0);for(let d=0;d<20;d+=.25){const a=p.x-p.ux*d,b=p.n-p.un*d;if(D.buildings.some(q=>inP(q.P,a,b)))return d}return 20};
+const A=t.along(t.ROADS[0].pts);for(const s of[1,-1]){let o=(s>0?'north':'south')+' ';for(let q=30;q<A.len;q+=8){const p=A.at(q);o+=p.x.toFixed(0)+':'+wide(p.x-p.tn*6*s,p.n+p.tx*6*s)+' '}console.log(o)}
+for(const id of[1,2,3,4]){const r=t.ROADS[id],B=t.along(r.pts);for(const s of[1,-1]){let o=r.id+s+' ';for(let q=6;q<B.len;q+=8){const p=B.at(q);o+=p.x.toFixed(0)+','+p.n.toFixed(0)+':'+wide(p.x-p.tn*(r.w/2+.5)*s,p.n+p.tx*(r.w/2+.5)*s)+' '}console.log(o)}}
+console.log('lamps',t.LAMPS.length,'tall',t.LAMPS.filter(l=>l.tall).length,'blocked',t.LAMPS.filter(l=>wide(l.x,l.n)<.9).map(l=>l.x.toFixed(0)+','+l.n.toFixed(0)).join(' '));console.log('posts',t.POSTS.map(p=>p.x.toFixed(1)+','+p.n.toFixed(1)+' k'+t.kerb(p.x,p.n).toFixed(2)+' '+p.heads.map(h=>h.kind[0]+(h.lane||'')).join('')).join(' | '));console.log('cross',JSON.stringify(t.CROSSINGS));
+for(const[x,n]of[[-85,121],[-57,116],[48,122],[68,118],[-14,108],[58,96]]){const p=t.atKerb(x,n,.6);console.log('stop',x,n,'->',p.x.toFixed(1),p.n.toFixed(1),'width',wide(x,n))}

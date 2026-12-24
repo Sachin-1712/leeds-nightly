@@ -1,0 +1,14 @@
+// portraits of people, and how far planted feet slide. node tools/people.mjs <out.jpg> <indexes|slide> [dist] [height] [query]
+import {CHROME,ANGLE} from './chrome.mjs';
+import p from 'puppeteer-core';import fs from 'fs';import {serve} from './serve.mjs';
+const [,,out,names,D='2.3',H='1.15',q='']=process.argv;
+const b=await p.launch({executablePath:CHROME,headless:true,args:[ANGLE,'--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu']}),s=await serve();
+try{const g=await b.newPage();g.on('console',m=>{const t=m.text();if(['error','warn'].includes(m.type())&&!/X3595|X4000|404/.test(t))console.log('['+m.type()+']',t.slice(0,1500))});g.on('pageerror',e=>console.log('PAGEERR',e.message));await g.setViewport({width:900,height:900});await g.goto(s.url+'?cap&'+q);await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:80000});const e=await g.evaluate('window.LEEDS_ERR');if(e)throw Error(e);
+if(names==='slide'){console.log(JSON.stringify(await g.evaluate(()=>{const L=LEEDS,W=L.life.people.filter(p=>p.walk),all=[],by={};
+  // drift of the planted contact point (heel, then ball) over each step, in millimetres
+  for(const p of W){const run={};for(let k=0;k<150;k++){const t=20+k/60;p.locate(t,L.cam);p.draw(t,1);p.group.updateMatrixWorld(true);
+     for(const s of['L','R']){const f=Math.floor(p.u),st=p.C.stance[s],on=st[f]&&st[(f+1)%p.C.N];const F=L.life.feet(p,s),lo=F[0].y<F[1].y?0:1,R=run[s]??={};if(!on||R.lo!==lo){if(R.pts?.length>4){let m=0;for(const a of R.pts)for(const b of R.pts)m=Math.max(m,Math.hypot(a.x-b.x,a.z-b.z));all.push(m*1000);(by[p.C.name]??=[]).push(m*1000)}run[s]=on?{lo,pts:[F[lo]]}:{}}else R.pts.push(F[lo])}}}
+  const S=a=>{a.sort((x,y)=>x-y);return{steps:a.length,median:+a[a.length>>1].toFixed(1),p95:+a[Math.floor(a.length*.95)].toFixed(1),max:+a.at(-1).toFixed(1)}};return{all_mm:S(all),...Object.fromEntries(Object.entries(by).map(([k,v])=>[k,S(v)]))}})))}
+else{const S=await g.evaluate(()=>LEEDS.size(900,900,1)),I=[];for(const n of names.split(',')){const d=await g.evaluate((n,D,H)=>{const L=LEEDS,p=L.life.people[n],t=20;p.locate(t,L.cam);const a=p.yaw+(n%2?.35:-.35)+(L.PO||0),q=p.p;L.cam.fov=30;L.cam.updateProjectionMatrix();L.look(q.clone().add({x:Math.sin(a)*D,y:H+.15,z:Math.cos(a)*D}),q.clone().add({x:0,y:H,z:0}));L.life.details?.();return new Promise(r=>setTimeout(()=>{L.cam.fov=30;L.cam.updateProjectionMatrix();L.frame(null,8);L.lookT=t;r([document.querySelector('#v canvas').toDataURL('image/jpeg',.9),p.id+' '+p.clip])},n===0?2500:300))},+n,+D,+H);I.push(d)}
+ const c=await b.newPage();await c.setViewport({width:1800,height:400});await c.setContent('<body style="margin:0;display:grid;gap:2px;font:14px sans-serif;background:#111;color:#fff;grid-template-columns:repeat(4,1fr)">'+I.map(x=>`<div><img style="width:100%" src="${x[0]}">${x[1]}</div>`).join(''));await c.screenshot({path:out,fullPage:true,type:'jpeg',quality:88})}
+}finally{await b.close();s.close()}

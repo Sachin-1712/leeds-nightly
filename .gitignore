@@ -1,0 +1,16 @@
+node_modules/
+dist/
+shots/
+.vercel
+.env*
+.tools/
+__pycache__/
+*.blend1
+*.log
+.t*.mjs
+docs/data/*.tif
+docs/data/osm.json
+# reference photographs stay on your machine; list them in a SOURCES.md
+docs/ref/**
+!docs/ref/**/
+!docs/ref/**/SOURCES.md

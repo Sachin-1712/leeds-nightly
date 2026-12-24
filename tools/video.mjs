@@ -1,0 +1,8 @@
+// node tools/video.mjs out.mp4 startFrame endFrame [fps=30] [subframes=8]  - one segment of the trailer, rendered offline
+import {CHROME,ANGLE} from './chrome.mjs';
+import p from 'puppeteer-core';import ff from 'ffmpeg-static';import {spawn} from 'child_process';import {serve} from './serve.mjs';
+const [,,out,a,z,fps='30',n='8']=process.argv,s=await serve(),b=await p.launch({executablePath:CHROME,headless:true,args:[ANGLE,'--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu']});
+try{const g=await b.newPage();g.on('pageerror',e=>console.log('PAGEERR',e.message));await g.setViewport({width:1920,height:1080});await g.goto(s.url+'?cap'+(process.env.CITY?'&city':''));await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:120000});await g.evaluate(()=>{LEEDS.size(1920,1080,1)});
+const f=spawn(ff,['-v','error','-y','-f','image2pipe','-c:v','mjpeg','-framerate',fps,'-i','-','-c:v','libx264','-preset','medium','-crf','16','-pix_fmt','yuv420p','-vf','scale=out_color_matrix=bt709:out_range=tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',out],{stdio:['pipe','inherit','inherit']}),t=Date.now();
+for(let i=+a;i<+z;i++){const d=await g.evaluate((t,n,dt)=>{LEEDS.frame(t,n,dt,LEEDS.city?LEEDS.hook.cine:LEEDS.C.cine);return document.querySelector('#v canvas').toDataURL('image/jpeg',.96)},i/+fps,+n,.5/+fps);if(!f.stdin.write(Buffer.from(d.split(',')[1],'base64')))await new Promise(r=>f.stdin.once('drain',r))}
+f.stdin.end();await new Promise(r=>f.on('close',r));console.log(out,z-a,'frames',((Date.now()-t)/1000).toFixed(1)+'s')}finally{await b.close();s.close()}

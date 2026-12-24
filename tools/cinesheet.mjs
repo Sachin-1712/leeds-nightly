@@ -1,0 +1,9 @@
+// sh tools/turn.sh node tools/cinesheet.mjs [fractions=.1,.5,.9] [ids] : stills of the Headrow trailer shots -> shots/cine/sheet.jpg
+import {CHROME,ANGLE} from './chrome.mjs';
+import p from 'puppeteer-core';import fs from 'fs';import {serve} from './serve.mjs';const F=(process.argv[2]||'.08,.5,.92').split(',').map(Number),only=process.argv[3]?.split(',');
+const b=await p.launch({executablePath:CHROME,headless:true,args:[ANGLE,'--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu']}),s=await serve();fs.mkdirSync('shots/cine',{recursive:true});
+try{const g=await b.newPage();g.on('pageerror',e=>console.log('PAGEERR',e.stack.slice(0,500)));await g.setViewport({width:960,height:540});await g.goto(s.url+'?cap&city');await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:120000});const e=await g.evaluate('window.LEEDS_ERR');if(e)throw Error(e);await g.evaluate(()=>LEEDS.size(960,540,1));
+ const S=await g.evaluate(()=>{let a=0;return LEEDS.city&&LEEDS.hook.shots().map(s=>{const o=[s.id,a,s.d];a+=s.d;return o})}),L=[];
+ for(const[id,a,d]of S){if(only&&!only.includes(id))continue;for(const f of F){const u=await g.evaluate((a,x)=>{for(let q=Math.max(0,x-.6);q<x;q+=1/30){LEEDS.hook.cine(a+q);LEEDS.draw(LEEDS.hook.cine.world(a+q))}LEEDS.frame(a+x,6,1/60,LEEDS.hook.cine);return document.querySelector('#v canvas').toDataURL('image/jpeg',.9)},a,d*f);L.push(u);fs.writeFileSync(`shots/cine/${id}-${f}.jpg`,Buffer.from(u.split(',')[1],'base64'))}}
+ const c=await b.newPage();await c.setViewport({width:1800,height:400});await c.setContent(`<body style="margin:0;display:grid;gap:2px;grid-template-columns:repeat(${F.length},1fr)">`+L.map(x=>`<img style="width:100%" src="${x}">`).join(''));await c.screenshot({path:'shots/cine/sheet.jpg',fullPage:true,type:'jpeg',quality:86});
+}finally{await b.close();s.close()}
