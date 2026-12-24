@@ -1,10 +1,7 @@
 # Leeds After Dark
 
-Leeds city centre on a wet winter night, in your browser. Walk down Briggate, look round the arcades, then get in a Porsche 911 and drive The Headrow.
+Leeds city centre on a wet winter night, in your browser. Walk down Briggate, look round the arcades and the Headrow.
 
-**[Play it](https://briggate.vercel.app)** · [Watch the trailer](https://github.com/Sachin-1712/leeds-after-dark/releases/latest) · [Help build it](CONTRIBUTING.md)
-
-![Driving along The Headrow, from behind the car and from the driver's seat](docs/media/drive.gif)
 
 | | |
 |---|---|
