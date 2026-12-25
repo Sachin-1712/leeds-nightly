@@ -36,7 +36,7 @@ export function makeCityHook(o){
     city=c;if(mod.walkers.cityCrowd&&life.cityCrowd){c.crowd=life.cityCrowd(mod.walkers.cityCrowd,{traffic:c.traffic,ground:(x,n)=>x>-46.6&&x<-26.4&&n<118?mod.terrain.heightAt(x,n):mod.terrain.groundAt(x,n).y,player:()=>who})}
     if(c.makeDrive&&c.car){drive=c.makeDrive({...c.ctx,solids:[...c.solids,...(mod.terrain.LIMITS||[])],ui:document.getElementById('driveui'),audio:G.explore?.sound,fx:G.fx,people:life.people});drive.people=life.people}
     await pause();probeAll();await pause();mats=carMats();reflect();for(const m of c.static)m.matrixAutoUpdate=false;G.city=c;G.drive=drive;G.post?.warm();if(!cap)await firstLook(progress);progress(1,'');safe();return c}
-    catch(e){job=null;console.error(e);throw e}})()},
+    catch(e){safe(0);job=null;console.error(e);throw e}})()},
   // where a walker may stand in this district: null, or {k,y}
   zone(p,r=.34){if(!city)return null;const x=p.x,n=-p.z,B=mod.terrain.BOUNDS;if(!mod.mine(x,n)&&!(n>108&&x>-46.6&&x<-26.4)||x<B.x0+1||x>B.x1-1||n<B.n0+1||n>B.n1-1||mod.terrain.inBackland?.(x,n)||wallNear(x,n,r))return null;return{k:'headrow',y:n<117.6&&x>-46.6&&x<-26.4?mod.terrain.heightAt(x,n):mod.terrain.groundAt(x,n).y}},
   bump(push,p,t){if(!city||p.z>-105)return;for(const s of posts)if(Math.abs(s.x-p.x)<2&&Math.abs(s.z-p.z)<2)push(s.x,s.z,s.r+.24);

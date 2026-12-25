@@ -22,18 +22,27 @@ if(coarse)for(const k of['medium','high'])TIERS[k]={...TIERS.low,area:k==='high'
 export const auto=!saved,start=saved||guess(gpu);
 export const cfg={...TIERS[start],name:start,auto};
 export const LOW=!cfg.geo;
-export const PHONE=LOW&&(coarse||(globalThis.navigator?.deviceMemory||8)<=4)&&!Q.has('pc');
-// Did the system close the page last time, while it was still loading? Nothing tells a page so, therefore: a mark set on starting, taken away after ten good
-// seconds, on leaving and while in the background. If it is still there now, start in the light mode, which opens on anything. Choosing a quality ends it
-const BOOT='briggate-boot',WEAK='briggate-lite';let busy=0;const flag=on=>store.set(BOOT,on?'1':null);
-if(PHONE&&store.get(BOOT))store.set(WEAK,'1');
-export const LITE=PHONE&&(Q.has('lite')||!!store.get(WEAK));
-export const risky=()=>{if(PHONE){busy++;flag(true)}},safe=(after=10000)=>{if(PHONE)setTimeout(()=>{busy=Math.max(0,busy-1);flag(busy>0&&!document.hidden)},after)};
-if(PHONE){risky();addEventListener('pagehide',()=>flag(false));document.addEventListener('visibilitychange',()=>flag(busy>0&&!document.hidden))}
-export const faint=()=>{if(PHONE)store.set(WEAK,'1')};
+export const PHONE=LOW&&coarse&&!Q.has('pc');// a touch screen first and foremost; a small laptop on Low stays a computer
+// Did the system close the page last time? Nothing tells a page so. Therefore a mark that says 'load' while something big is loading and 'run' afterwards; it is
+// taken away on leaving, in the background and after an error, so whoever still finds one was closed by force. Closed while loading, or twice within a day while
+// running (a lost graphics context counts as well, but only in plain sight: iOS takes it from pages in the background as a matter of course): start in the light
+// mode, which opens on anything. It ends after three days, or by choosing a quality
+const MARK='briggate-mark',HURT='briggate-hurt',DAY=864e5,LOCK='briggate-here';let busy=0,over=false,seen=-1e9,unlock=null;
+const hurt=()=>{try{const h=JSON.parse(store.get(HURT))||{};return{t:Array.isArray(h.t)?h.t:[],until:+h.until||0}}catch{return{t:[],until:0}}};
+const blow=heavy=>{const now=Date.now(),h=hurt();h.t=[...h.t.filter(t=>now-t<DAY&&t<=now),now];if(heavy||h.t.length>1){h.until=now+3*DAY;h.t=[]}store.set(HURT,JSON.stringify(h))};
+// the lock is there for a second window that is still open: its mark is no sign of a crash
+const mark=on=>{store.set(MARK,on?(busy?'load':'run'):null);if(on&&!unlock&&globalThis.navigator?.locks){let free;const p=new Promise(r=>free=r);unlock=free;navigator.locks.request(LOCK,{mode:'shared'},()=>p).catch(()=>{})}else if(!on&&unlock){unlock();unlock=null}};
+if(PHONE){for(const k of['briggate-boot','briggate-lite'])store.set(k,null);const m=store.get(MARK);if(m){let open=false;try{open=(await navigator.locks.query()).held.some(l=>l.name===LOCK)}catch{}if(!open)blow(m==='load')}}
+export const LITE=PHONE&&(Q.has('lite')||(u=>u>Date.now()&&u<Date.now()+4*DAY)(hurt().until));
+const here=()=>{if(!over)mark(!document.hidden)};
+export const risky=()=>{if(PHONE){busy++;here()}},safe=(after=10000)=>{if(PHONE)setTimeout(()=>{busy=Math.max(0,busy-1);here()},after)};
+// the page has shown an error and will do no more
+export const failed=()=>{if(PHONE){over=true;busy=0;mark(false)}};
+export const faint=()=>{if(PHONE&&!document.hidden&&performance.now()-seen>3000)blow(busy>0)};
+if(PHONE){risky();addEventListener('pagehide',()=>mark(false));addEventListener('pageshow',e=>{if(e.persisted){seen=performance.now();here()}});document.addEventListener('visibilitychange',()=>{if(!document.hidden)seen=performance.now();here()})}
 if(PHONE){for(const t of[...Object.values(TIERS),cfg])Object.assign(t,{tex:256,avatars:LITE?4:8,refl:LITE?256:t.refl});document.body?.classList.add('phone')}
 export const CROWD=LITE?12:1e9;
-export const choose=v=>{store.set('briggate-q',v==='auto'?null:v);store.set('briggate-lite',null)};
+export const choose=v=>{store.set('briggate-q',v==='auto'?null:v);store.set(HURT,null)};
 export const set=n=>{const g=cfg.geo,t=cfg.tex,a=cfg.avatars;Object.assign(cfg,TIERS[n],{name:n,geo:g,tex:t,avatars:a})};
 // pixel ratio for a window: never more than the tier's pixel budget, scaled by the governor
 export const ratio=(w,h,s=1)=>Math.max(.45,Math.min(devicePixelRatio||1,cfg.ratio,Math.sqrt(cfg.area/(w*h)))*s);

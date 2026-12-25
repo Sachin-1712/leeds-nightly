@@ -150,7 +150,8 @@ export function startExplore(o){
      if(sound.on&&tick%6===0||sound.on&&stride!==ls){ls=stride;let near=0;for(const a of life.people)if(a.dist<11)near+=1-a.dist/11;sound.update({inside:z?.d?Math.min(1,z.d/5):0,near,stride,speed:sp})}}
    if(mode==='tour'&&panel==='map'&&++tick%12===0)drawMap();
    const r=gov.tick(raw);if(r==='down'&&isAuto&&cfg.name!=='low'){setTier(cfg.name==='high'?'medium':'low');gov.reset(.9);applyTier();label()}else if(r?.scale){fit();lens();label()}};
- addEventListener('resize',()=>{fit();lens();label()});label();
+ // turning a phone, or its address bar sliding away, sends a whole row of these; each would build every picture buffer again
+ {let rt=0;const now=()=>{fit();lens();label()};addEventListener('resize',coarse?()=>{clearTimeout(rt);rt=setTimeout(now,150)}:now)}label();
  Object.assign(G,{explore:{keep,go,set,photo,open,places:PL,zone,toCar,enter,leave,city,hook,found,sound,get mode(){return mode},get yaw(){return yaw},turn,label}});
  requestAnimationFrame(loop);
 }
