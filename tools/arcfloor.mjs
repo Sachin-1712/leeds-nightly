@@ -1,0 +1,8 @@
+// The Headrow's hidden ground sheet must never cover an arcade floor.  node tools/arcfloor.mjs [picture.jpg]
+import {CHROME,ANGLE} from './chrome.mjs';import p from 'puppeteer-core';import {serve} from './serve.mjs';
+const s=await serve(),b=await p.launch({executablePath:CHROME,headless:true,args:[ANGLE,'--enable-gpu','--force_high_performance_gpu']});
+try{const g=await b.newPage();await g.setViewport({width:1280,height:720});await g.goto(s.url+'?cap&city');await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:180000});
+ const bad=await g.evaluate(()=>{const L=LEEDS,m=L.scene.getObjectByName('underlay'),P=m.geometry.attributes.position,V=L.cam.position.constructor,out=[],I=m.geometry.index,n=I?I.count:P.count,at=i=>I?I.getX(i):i;
+  for(const a of L.ARC){const q=new V();for(let d=1;d<a.len;d+=1)for(const u of[-1.2,0,1.2]){q.set(u,0,-d).applyMatrix4(a.F);for(let i=0;i<n;i+=3){const[A,B,C]=[0,1,2].map(k=>new V().fromBufferAttribute(P,at(i+k)));const D=(B.z-C.z)*(A.x-C.x)+(C.x-B.x)*(A.z-C.z);if(!D)continue;const l=((B.z-C.z)*(q.x-C.x)+(C.x-B.x)*(q.z-C.z))/D,r=((C.z-A.z)*(q.x-C.x)+(A.x-C.x)*(q.z-C.z))/D;if(l<0||r<0||l+r>1)continue;const y=l*A.y+r*B.y+(1-l-r)*C.y;if(y>q.y-.02&&y<q.y+5)out.push([a.key,d,+(y-q.y).toFixed(2)])}}}return out});
+ console.log(bad.length?'COVERED '+bad.length+' '+JSON.stringify(bad.slice(0,6)):'ok, every arcade floor is clear');if(process.argv[2]){await g.evaluate(()=>{LEEDS.size(1280,720,1);LEEDS.look(LEEDS.AP(12,-.4,1.68),LEEDS.AP(40,0,2));LEEDS.frame(null,4)});await g.screenshot({path:process.argv[2],type:'jpeg'})}process.exitCode=bad.length?1:0}finally{await b.close();s.close()}
+process.exit();

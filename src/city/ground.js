@@ -159,11 +159,13 @@ function underlay(step=4){
   const nx=Math.round((RECT.x1-RECT.x0)/step),nn=Math.round((RECT.n1-RECT.n0)/step),W=nx+1,X=i=>RECT.x0+i*step,N=j=>RECT.n0+j*step;
   const cov=(x,n)=>mine(x,n)&&(n>124.3-(x+33.8)*.173-18.5||x>96)&&kerb(x,n)<(x<-138&&n>140?58:24);
   const brig=(x,n)=>n<SEAM-.5&&x>-46.2&&x<-26.2;
+  // Thornton's Arcade runs level into the hillside: this sheet follows the hill and would bury its floor
+  const thornton=(x,n)=>x>-121&&x<-43&&Math.abs(n-71.6-(-47.4-x)*.0909)<8;
   const Y=new Float32Array(W*(nn+1)),D=new Float32Array(W*(nn+1));
   for(let j=0;j<=nn;j++)for(let i=0;i<=nx;i++){const k=j*W+i,x=X(i),n=N(j),d=kerb(x,n);D[k]=d;Y[k]=heightAt(x,n)-(d<1?KERB+.04:.03)}
   const cells=[];
   for(let j=0;j<nn;j++)for(let i=0;i<nx;i++){const x0=X(i),n0=N(j),pts=[[x0,n0],[x0+step,n0],[x0+step,n0+step],[x0,n0+step]];
-    if(pts.every(([x,n])=>brig(x,n))||pts.every(([x,n])=>cov(x,n)))continue;
+    if(pts.every(([x,n])=>brig(x,n))||pts.every(([x,n])=>cov(x,n))||pts.some(([x,n])=>thornton(x,n)))continue;
     const K=[j*W+i,j*W+i+1,(j+1)*W+i+1,(j+1)*W+i];cells.push([x0,n0,K]);
     // keep any coarse quad overlapping the real paving safely underneath even across slope changes
     let ex=0;for(let u=0;u<=step;u++)for(let v=0;v<=step;v++){const x=x0+u,n=n0+v;if(!mine(x,n)||!edgeOK(x,n))continue;const d=kerb(x,n);if(d>(x<-138&&n>140?60:26))continue;
