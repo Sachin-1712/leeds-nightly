@@ -14,7 +14,7 @@ vec3 carBeam(vec3 worldPos, vec3 normal){
   float cut=1.-smoothstep(edge-.12,edge+.08+.008*max(z,0.),y);
   float beam=smoothstep(0.,.65,z)*cut*exp(-x*x/(w*w)-y*y/(.52+.016*z*z));
   float lambert=max(.09,-dot(normal,V)/max(.1,length(V)));
-  light+=cbOn.x*vec3(.9,.97,1.)*beam*(.16+lambert)*5./(1.+.035*z*z);
+  light+=cbOn.x*vec3(.93,.97,1.)*beam*(.30+.34*lambert)*(5.+6.*smoothstep(2.,7.,z))/(1.+.022*z*z);
   vec3 tail=V+D*4.28;
   light+=cbOn.y*vec3(.73,.017,.004)*smoothstep(4.,5.,-z)/(1.+2.*dot(tail,tail));
  }

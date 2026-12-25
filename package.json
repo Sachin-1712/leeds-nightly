@@ -1,6 +1,6 @@
 {
   "name": "leeds-after-dark",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "description": "A walkable, drivable Leeds city centre in the browser, built with three.js",
   "private": true,
   "license": "MIT",
@@ -8,7 +8,7 @@
   "homepage": "https://briggate.vercel.app",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Sachin-1712/leeds-after-dark.git"
+    "url": "git+https://github.com/Sachin-1712/leeds-nightly.git"
   },
   "engines": {
     "node": ">=22"
@@ -16,7 +16,7 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "build": "node build.mjs",
-    "test": "node tools/traffic/sim.mjs && node tools/traffic/park.mjs",
+    "test": "node tools/traffic/sim.mjs && node tools/traffic/park.mjs && node tools/car/drive-test.mjs && node tools/feeltest.mjs",
     "shot": "node tools/shot.mjs"
   },
   "dependencies": {

@@ -8,7 +8,7 @@ The code and our own models are MIT (`LICENSE`). These parts keep their own term
 | Ground and roof heights in the same files | Contains Environment Agency information © Environment Agency and/or database right, [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) |
 | People and mannequins (Microsoft Rocketbox) | MIT, © 2020 Microsoft |
 | Surface scans and props (Poly Haven, ambientCG), shop stock photographs | CC0 |
-| `tools/traffic/simplifier.mjs` (meshoptimizer) | MIT, © 2016-2024 Arseny Kapoulkine |
+| `tools/traffic/simplifier.mjs`, and the decoder bundled into the build (meshoptimizer) | MIT, © 2016-2024 Arseny Kapoulkine |
 | three.js, bundled into the build | MIT, © three.js authors |
 
 Full lists with links: `docs/CREDITS-*.md`. If you host your own copy, keep the on-screen map credit and the credits file.

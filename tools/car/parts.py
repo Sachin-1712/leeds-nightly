@@ -241,7 +241,9 @@ def parts(k,C,L):
         up=[(r[:nq//2+1]) for r in R];dn=[r[nq//2:]+[r[0]] for r in R]
         k.rings(node,'paint',up,closed=False,ang=50,flip=True);k.rings(node,'trim',dn,closed=False,ang=50,flip=True)
         rim=R[-1];cc=sum(rim,V())/nq;k.rings(node,'gloss',[rim,[cc.lerp(p,.94)+V((0,0,-.003)) for p in rim],[cc.lerp(p,.92)+V((0,0,.010)) for p in rim]],flip=True,ang=30)
-        g=[cc.lerp(p,.925)+V((0,0,.007)) for p in rim];k.mesh(node,'mirror',[cc+V((0,0,.007))]+g,[(0,(i+1)%nq+1,i+1) for i in range(nq)],flip=True,ang=60)
+        # the glass: normals aimed so that the driver sees the street behind (as if tilted in its housing) and slightly convex. The inner ring keeps the dark of the bezel (baked occlusion) at the edge
+        g=[cc+V((0,0,.0028))]+[cc.lerp(p,a_)+V((0,0,z_)) for a_,z_ in((.80,.0058),(.925,.007)) for p in rim]
+        o.add(node,'mirror',g,[(V((-.31,.17,-.935))+(p-cc)*1.1).normalized() for p in g],[(0,(i+1)%nq+1,i+1) for i in range(nq)]+[t for i in range(nq) for t in((i+1,(i+1)%nq+1,(i+1)%nq+nq+1),(i+1,(i+1)%nq+nq+1,i+nq+1))])
         b0=S.side(.395,.835)[0];b0=V((b0.x-.006,b0.y,.40))
         k.rings(node,'trim',[[b0+V((0,y*1.0,z*1.0)) for y,z in((-.018,-.050),(.012,-.046),(.016,.0),(.012,.048),(-.018,.044),(-.024,0))],[V((.872,.850,.365))+V((0,y*.55,z*.72)) for y,z in((-.018,-.050),(.012,-.046),(.016,.0),(.012,.048),(-.018,.044),(-.024,0))],[V((.925,.884,.345))+V((0,y*.5,z*.9)) for y,z in((-.018,-.050),(.012,-.046),(.016,.0),(.012,.048),(-.018,.044),(-.024,0))]],caps=True,ang=60)
         for sx in(1,):k.tube(node,'ind_l',[V((1.004,.898,.30)),V((.985,.893,.372)),V((.94,.889,.405))],.0030,5)

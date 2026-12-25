@@ -31,7 +31,7 @@ const PARS2=`uniform highp sampler3D bk2SH;uniform vec3 bk2O,bk2X,bk2Y,bk2Z,bk2S
 BkSH bk2Get(vec3 p){vec3 q=p-bk2O;vec4 n=bk2N;q=clamp(vec3(dot(q,bk2X),dot(q,bk2Y),dot(q,bk2Z)),vec3(0.),n.xyz-1.)+.5;
   vec4 a=textureLod(bk2SH,q*bk2S,0.),b=textureLod(bk2SH,(q+vec3(0.,0.,n.z))*bk2S,0.),d=textureLod(bk2SH,(q+vec3(0.,0.,2.*n.z))*bk2S,0.);
   return BkSH(a.rgb,vec3(a.a,b.a,d.a),b.rgb,d.rgb);}
-BkSH bkAny(vec3 p,vec2 g,out float rf){float t=bk2On*smoothstep(${Z0.toFixed(1)},${Z1.toFixed(1)},p.z);rf=mix(bkRef[0],bkRef[int(g.y+.5)],g.x);if(t<=0.)return bkGet(p,g);BkSH b=bk2Get(p);if(t<1.){BkSH a=bkGet(p,g);b.c=mix(a.c,b.c,t);b.x=mix(a.x,b.x,t);b.y=mix(a.y,b.y,t);b.z=mix(a.z,b.z,t);}rf=mix(rf,bk2Ref,t);return b;}
+BkSH bkAny(vec3 p,vec2 g,out float rf){float t=bk2On*(1.-smoothstep(${Z1.toFixed(1)},${Z0.toFixed(1)},p.z));rf=mix(bkRef[0],bkRef[int(g.y+.5)],g.x);if(t<=0.)return bkGet(p,g);BkSH b=bk2Get(p);if(t<1.){BkSH a=bkGet(p,g);b.c=mix(a.c,b.c,t);b.x=mix(a.x,b.x,t);b.y=mix(a.y,b.y,t);b.z=mix(a.z,b.z,t);}rf=mix(rf,bk2Ref,t);return b;}
 `;
 const PARS=`
 varying vec3 bkP;uniform highp sampler2DArray bkMap;uniform highp sampler3D bkSH;uniform vec2 bkLog,bkGl;uniform float bkPx,bkRef[${NVOL}];
@@ -119,6 +119,8 @@ export async function applyBake(ctx){const B=SETS[ctx.set||'street'],UB=B.U,dir=
     J.sh.vol.slice(0,NVOL).forEach((v,i)=>{UB.bkO.value[i].fromArray(v.o);UB.bkX.value[i].fromArray(v.x);UB.bkY.value[i].fromArray(v.y);UB.bkZ.value[i].fromArray(v.z);UB.bkN.value[i].set(...v.n,v.base)});
     J.ground.forEach((g,i)=>{UB.bkGu.value[i].fromArray(g.u);UB.bkGv.value[i].fromArray(g.v);UB.bkGr.value[i].fromArray(g.rect);UB.bkGl.value.setComponent(i,g.layer)});UB.bkRef.value.fill(J.ref[1]??1).set(J.ref.slice(0,NVOL));
     if(B===SETS.city){const v=J.sh.vol[0];U2.bk2O.value.fromArray(v.o);U2.bk2X.value.fromArray(v.x);U2.bk2Y.value.fromArray(v.y);U2.bk2Z.value.fromArray(v.z);U2.bk2N.value.set(...v.n,v.base);U2.bk2Ref.value=J.ref[0];U2.bk2On.value=1}
+    // plain number lists: three.js would otherwise repack every one of them for every material in every frame
+    for(const k of['bkO','bkX','bkY','bkZ','bkN','bkGu','bkGv','bkGr'])if(UB[k]&&!(UB[k].value instanceof Float32Array))UB[k].value=new Float32Array(UB[k].value.flatMap(v=>v.toArray()));
     // CPU probes
     const f=Float32Array.from(hf,T.DataUtils.fromHalfFloat),tri=(vi,p,o)=>{const v=J.sh.vol[vi],d=[p.x-v.o[0],p.y-v.o[1],p.z-v.o[2]],dot=a=>d[0]*a[0]+d[1]*a[1]+d[2]*a[2],q=[dot(v.x),dot(v.y),dot(v.z)].map((x,i)=>Math.min(v.n[i]-1,Math.max(0,x))),b=q.map((x,i)=>Math.min(Math.max(0,v.n[i]-2),Math.floor(x))),r=q.map((x,i)=>x-b[i]);o.fill(0);
       for(let c=0;c<8;c++){const X=c&1,Y=c>>1&1,Z=c>>2,w=(X?r[0]:1-r[0])*(Y?r[1]:1-r[1])*(Z?r[2]:1-r[2]);if(!w)continue;for(let j=0;j<3;j++){const a=(((v.base+j*v.n[2]+b[2]+Z)*sy+b[1]+Y)*sx+b[0]+X)*4,k=j===0?0:j===1?6:9;for(let i=0;i<3;i++)o[k+i]+=w*f[a+i];o[3+j]+=w*f[a+3]}}return o};

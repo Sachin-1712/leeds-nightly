@@ -1,5 +1,5 @@
 // Wet paving: ground mesh, puddles, planar reflection. OWNER: atmosphere agent
-import * as T from 'three';import {groundY,SLOPE} from './kit.js';import {patch,U,CAPS} from './materials.js';import {cfg} from './quality.js';
+import * as T from 'three';import {groundY,SLOPE} from './kit.js';import {patch,U,CAPS} from './materials.js';import {cfg} from './quality.js';import {SSR_GLSL} from './ssr.js';
 // soft shadows of people (capsules) for anything they stand on; wrap in #if CAPS>0
 export const PEOPLE=`
       uniform vec4 uCapA[CAPS*3],uCapB[CAPS*3],uCapD[CAPS];uniform int uCapN;
@@ -24,8 +24,8 @@ export async function makeGround({R,scene,cam,load,low}){
   finishPaving(gm,height,wear,rt,vc,low); const P0={n:nrm.clone(),o:org.clone()},mir=plane=>{nrm.copy((plane||P0).n);org.copy((plane||P0).o);const v=org.clone().sub(cam.position);if(v.dot(nrm)>0)return;v.reflect(nrm).negate().add(org);const la=new T.Vector3(0,0,-1).applyQuaternion(cam.quaternion).add(cam.position),t=org.clone().sub(la).reflect(nrm).negate().add(org);vc.position.copy(v);vc.up.set(0,1,0).applyQuaternion(cam.quaternion).reflect(nrm);vc.lookAt(t);vc.far=cam.far;vc.updateMatrixWorld();vc.projectionMatrix.copy(cam.projectionMatrix);
     U.uRM.value.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(vc.projectionMatrix).multiply(vc.matrixWorldInverse);
     const pl=new T.Plane().setFromNormalAndCoplanarPoint(nrm,org).applyMatrix4(vc.matrixWorldInverse),cp=new T.Vector4(pl.normal.x,pl.normal.y,pl.normal.z,pl.constant),e=vc.projectionMatrix.elements,q=new T.Vector4((Math.sign(cp.x)+e[8])/e[0],(Math.sign(cp.y)+e[9])/e[5],-1,(1+e[10])/e[14]);cp.multiplyScalar(2/cp.dot(q));e[2]=cp.x;e[6]=cp.y;e[10]=cp.z+1-.003;e[14]=cp.w;vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();
-    const gv=ground.visible,more=mir.hide||[],mv=more.map(m=>m.visible);ground.visible=false;for(const m of more)m.visible=false;U.uRefOn.value=0;const tm=R.toneMapping;R.toneMapping=T.NoToneMapping;R.setRenderTarget(rt);R.clear();R.render(scene,vc);R.setRenderTarget(null);R.toneMapping=tm;ground.visible=gv;more.forEach((m,i)=>m.visible=mv[i]);U.uRefOn.value=1};
-  gm.defines??={};const tier=()=>{const d={TAPS:cfg.taps,CAPS:cfg.caps?CAPS:0};if(cfg.ripple)d.RIPPLE=1;if(JSON.stringify(d)!==JSON.stringify(gm.defines2||{})){gm.defines2=d;for(const k of['TAPS','CAPS','RIPPLE'])delete gm.defines[k];Object.assign(gm.defines,d);gm.needsUpdate=true}if(rt.width!==cfg.refl)rt.setSize(cfg.refl,cfg.refl)};tier();
+    const cut=[],eye=cam.position;if(cfg.mfar)for(const m of mir.statics){const s=m.geometry.boundingSphere;if(m.visible&&s&&s.center.distanceTo(eye)-s.radius>cfg.mfar){m.visible=false;cut.push(m)}}const gv=ground.visible,more=mir.hide||[],mv=more.map(m=>m.visible);ground.visible=false;for(const m of more)m.visible=false;U.uRefOn.value=0;const tm=R.toneMapping;R.toneMapping=T.NoToneMapping;R.setRenderTarget(rt);R.clear();R.render(scene,vc);R.setRenderTarget(null);R.toneMapping=tm;ground.visible=gv;more.forEach((m,i)=>m.visible=mv[i]);for(const m of cut)m.visible=true;U.uRefOn.value=1};mir.statics=[]; // what stands far off is left out of the mirror
+  gm.defines??={};const tier=()=>{const d={TAPS:cfg.taps,CAPS:cfg.caps?CAPS:0,SSR:cfg.ssr||0};if(cfg.ripple)d.RIPPLE=1;if(JSON.stringify(d)!==JSON.stringify(gm.defines2||{})){gm.defines2=d;for(const k of['TAPS','CAPS','RIPPLE','SSR'])delete gm.defines[k];Object.assign(gm.defines,d);gm.needsUpdate=true}if(rt.width!==cfg.refl)rt.setSize(cfg.refl,cfg.refl)};tier();
   return{mesh:ground,material:gm,render:mir,tier,mirror:{rt,vc},relief:height,wear}}
 // Preserve the street mask, lightmap hook and lamp lighting in patch(). Only
 // replace its placeholder albedo, tangent normals and final reflection block.
@@ -39,7 +39,8 @@ function finishPaving(gm,height,wear,rt,vc,low){
       uniform sampler2D relief,wear,mirrorZ;
       uniform mat4 mirrorInv;
       uniform float clockWet;
-      float pool,polish,iron,asphalt;
+      float pool,polish,iron,asphalt,film;
+      ${SSR_GLSL}
       #if CAPS>0
       ${PEOPLE}
       #endif
@@ -102,9 +103,13 @@ function finishPaving(gm,height,wear,rt,vc,low){
       float dirt=1.-smoothstep(-.02,.46,sd+.6*(grit-.45)+chips*.22);
       diffuseColor.rgb*=1.-dirt*vec3(.46,.53,.6)*(1.-iron);
       float water=fbm(g*vec2(.47,.78)+16.)*.64+grime*.36-mix(pits,grit-.45,asphalt)*.27+worn*.04+.055*dirt+.046*chips;
-      pool=smoothstep(.575,.645,water)*(1.-iron);
-      polish=clamp(.27+.38*worn+.73*(grime-.45)+.4*iron+.29*smoothstep(.43,.59,water),0.,1.);
-      diffuseColor.rgb*=1.-.19*pool-.22*smoothstep(.39,.6,water);
+      // drying and matte, a thin film with a soft sheen, or standing water that mirrors: broad patches first, then the old fine edges
+      float broad=(fbm(g*vec2(.36,.21)+31.)*.6+fbm(g*vec2(.13,.09)+5.)*.4-.5)*2.6;
+      water=(water-.5)*2.4+broad+.44+.30*(1.-smoothstep(.2,1.4,abs(x-3.9)));
+      pool=smoothstep(.74,.82,water)*(1.-iron);
+      film=max(smoothstep(.08,.56,water),iron);
+      polish=clamp(.24+.34*worn+.6*(grime-.45)+.4*iron+.34*smoothstep(.45,.72,water),0.,1.)*film;
+      diffuseColor.rgb*=mix(1.05,.70,film)*(1.-.34*pool)*(1.-.16*smoothstep(.62,.73,water)*(1.-pool));
       float reliefMM=grit*.004-joint*.0016+iron*metal*.04;
       reliefMM=mix(reliefMM,grit*.007-.002,asphalt);
       mat2 deriv=mat2(dFdx(g),dFdy(g));
@@ -130,13 +135,14 @@ function finishPaving(gm,height,wear,rt,vc,low){
       spread=clamp(1.-proj.w*hit.w/max(.001,-hit.z),.0,1.);
       `}
       float rough=(1.-pool)*(.93-.38*polish);
+      vec2 rip=vec2(0.);
       vec2 offset=inverseTransformDirection(normal,viewMatrix).xz*rough*.31;
       #ifdef RIPPLE
       vec2 cell=floor(street*1.85);
       float tick=clockWet*.84+h21(cell)*5.;
       vec2 ring=fract(street*1.85)-.28-.44*vec2(h21(cell+floor(tick)),h21(cell+floor(tick)+3.));
       float age=fract(tick),delta=length(ring)-age*.3;
-      offset+=pool*ring*.06*sin(delta*135.)*exp(-1400.*delta*delta)*(1.-age);
+      rip=pool*ring*sin(delta*135.)*exp(-1400.*delta*delta)*(1.-age);offset+=rip*.06;
       #endif
       uv+=offset*spread;
       float lod=log2(1.+spread*rough*9.);
@@ -147,7 +153,10 @@ function finishPaving(gm,height,wear,rt,vc,low){
         vec2 o=vec2(.001*k,.113)*k*rough*spread;
         reflected+=min(textureLod(uRef,uv+o,lod).rgb,vec3(12.))/float(taps);
       }
-      float reflectance=mix((.064+.36*F)*(.63+polish*.56),F,pool);
+      #if SSR>0
+      if(pool>.04&&spread<.985){vec4 q=ssr(vWP,reflect(-V,normalize(normalize(vec3(0.,1.,${SLOPE}))+vec3(rip.x,0.,rip.y)*.22)),length(cameraPosition-vWP)*spread/(1.-spread));reflected=mix(reflected,q.rgb,q.a*smoothstep(.04,.6,pool));}
+      #endif
+      float reflectance=mix(mix(.012+.10*F,(.055+.40*F)*(.5+polish*.75),film),.035+.965*pow(1.-cs,4.2),pool);
       outgoingLight=mix(outgoingLight,reflected,reflectance*uRefOn);}
     `);
     if(!s.fragmentShader.includes('float water=')||!s.fragmentShader.includes('float reflectance=mix'))

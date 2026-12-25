@@ -5,7 +5,7 @@
 //   steer.rotation.z turns the steering wheel: positive = to the left, the same sense as wheels.fl.rotation.y
 //   doors open with doors.l.rotation.y = +1.1 and doors.r.rotation.y = -1.1
 //   set({head,tail,brake,reverse,indicatorL,indicatorR,interior}) numbers 0..1 or booleans. Indicators: give the time inside one flash as 0..1 (sweeps outwards, full from about .5), 0 = dark
-//   dash({mph,rpm,gear,mode,odo,time,range}) repaints the instruments; call about 15 times a second, only when seated
+//   dash({mph,rpm,gear,mode,odo,time,range}) sets the instruments. The dial face is painted once; needle, speed, gear, boost and clock are drawn by the shader, so a call costs next to nothing
 //   lod(metres to camera) picks the detail level; call each frame or a few times a second
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -28,7 +28,7 @@ export async function loadPorsche(ctx={}){
  const patch=(m,key,f)=>{m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);f(s)};m.customProgramCacheKey=()=>'porsche-'+key;return m};
  // the nearest street lamps as small sharp highlights: the reflection map alone cannot follow a moving car
  const NEAR_=U.uNear?`{vec3 pN=inverseTransformDirection(LN,viewMatrix),pV=normalize(cameraPosition-vW);vec3 sp=vec3(0.);float a=LA,nv=max(dot(pN,pV),.04);
-  for(int i=0;i<8;i++){vec3 l=uNear[i].xyz-vW;float q=dot(l,l);l/=sqrt(q);float nl=max(dot(pN,l),0.);vec3 h=normalize(l+pV);float nh=max(dot(pN,h),0.),d=nh*nh*(a*a-1.)+1.;sp+=uNear[i].w*nl*a*a/(d*d)*(.04+.96*pow(1.-max(dot(pV,h),0.),5.))/(4.*mix(nv,1.,a)*(q+.6));}
+  for(int i=0;i<8;i++){vec3 l=uNear[i].xyz-vW;float q=dot(l,l);l/=sqrt(q);float nl=max(dot(pN,l),0.);vec3 h=normalize(l+pV);float nh=max(dot(pN,h),0.),d=nh*nh*(a*a-1.)+1.;sp+=uNear[i].w*nl*a*a/(d*d)*(.04+.96*pow(clamp(1.-dot(pV,h),0.,1.),5.))/(4.*mix(nv,1.,a)*(q+.6));}
   LO+=min(sp*vec3(1.,.84,.62)*1.3,vec3(9.));}`:'',nearL=(n,a,o)=>NEAR_.replaceAll('LN',n).replaceAll('LA',a).replaceAll('LO',o),NU=U.uNear?'uniform vec4 uNear[12];varying vec3 vW;':'',NV=s=>{if(U.uNear)s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;')};
  // baked occlusion darkens light from the surroundings in gaps, wells and under the car
  const VERT=(s,x='')=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aC;varying vec4 vC;varying vec3 vO,vON;'+(x?'attribute vec2 aU;varying vec2 vU;':'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvC=aC;vO=(modelMatrix*vec4(0.,0.,0.,1.)).xyz*0.+position;vON=normal;'+(x?'vU=aU;':''))};
@@ -53,7 +53,7 @@ export async function loadPorsche(ctx={}){
   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+nearL('clearcoatNormal','.05','clearcoatSpecularDirect')+AO)});
  const solidOf=(cab)=>patch(new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:1}),'solid'+cab+!!li,s=>{VERT(s,1);
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vC;varying vec3 vO,vON;varying vec2 vU;uniform vec3 uGlow;'+CARU)
-  .replace('#include <color_fragment>','diffuseColor.rgb=pow(vC.rgb,vec3(2.2));').replace('#include <roughnessmap_fragment>','float roughnessFactor=max(.03,vU.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vU.y;')
+  .replace('#include <color_fragment>','diffuseColor.rgb=pow(max(vC.rgb,vec3(0.)),vec3(2.2));').replace('#include <roughnessmap_fragment>','float roughnessFactor=max(.03,vU.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vU.y;')
   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+AO+(cab?'reflectedLight.indirectDiffuse+=diffuseColor.rgb*(1.-metalnessFactor)*uGlow*vC.a*.7*(.6+.4*clamp(vON.y,-1.,1.));':''))});
  const solid=solidOf(0),solidC=solidOf(1);
  const lights=patch(new T.MeshStandardMaterial({roughness:.18}),'lights',s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aU;varying vec2 vU;').replace('#include <begin_vertex>','#include <begin_vertex>\nvU=aU;');
@@ -64,7 +64,15 @@ export async function loadPorsche(ctx={}){
  const glass=glassOf('gl',.14),glassT=glassOf('gt',.52),lens=glassOf('ln',.05,{ior:1.40,specularIntensity:.4});
  const atl=new T.MeshStandardMaterial({map:atlas,roughness:.35,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,emissive:0xffffff,emissiveMap:atlas,emissiveIntensity:.05});
  // instruments
- const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const g=cv.getContext('2d'),scr=new T.CanvasTexture(cv);scr.flipY=false;scr.colorSpace=T.SRGBColorSpace;scr.anisotropy=8;const screen=new T.MeshBasicMaterial({map:scr,color:c3(0xffffff,1.1)});
+ const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const g=cv.getContext('2d'),scr=new T.CanvasTexture(cv);scr.flipY=false;scr.colorSpace=T.SRGBColorSpace;scr.anisotropy=8;
+ // what moves is not painted: sending the canvas to the graphics chip took 15 ms each time. The shader sets letters from a row of samples under the centre screen, and draws the needle
+ const DU={uNd:{value:new T.Vector2(-1,0)},uGa:{value:Array.from({length:13},()=>new T.Vector4())},uGs:{value:Array.from({length:13},()=>new T.Vector2())}};
+ const screen=patch(new T.MeshBasicMaterial({map:scr,color:c3(0xffffff,1.1)}),'screen',s=>{Object.assign(s.uniforms,DU);s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec2 uNd,uGs[13];uniform vec4 uGa[13];')
+  .replace('#include <map_fragment>',`vec3 ink=texture2D(map,vMapUv).rgb;vec2 P=vMapUv*1024.,gx=dFdx(vMapUv),gy=dFdy(vMapUv);
+  if(P.y<384.){vec2 e=P-vec2(512.,196.);float w=max(length(gx),length(gy))*1024.,a=dot(e,uNd),b=abs(e.x*uNd.y-e.y*uNd.x);
+   ink=mix(ink,vec3(1.,.023,.023),clamp((2.5-b)/w+.5,0.,1.)*clamp((a-62.)/w+.5,0.,1.)*clamp((154.-a)/w+.5,0.,1.)*min(1.,5./w));
+   for(int i=0;i<13;i++){vec2 q=P-uGa[i].xy;if(q.x>0.&&q.y>0.&&q.x<uGs[i].x&&q.y<uGs[i].y)ink=max(ink,textureGrad(map,(uGa[i].zw+q)/1024.,gx,gy).rgb);}}
+  diffuseColor.rgb*=ink;`)});
  for(const[m,gain]of[[paint,1.25],[solid,1.5],[solidC,1.5],[lights,1],[atl,1.1]])applySH(m,{gain});
  const MAT={paint,solid,lights,glass,glass_t:glassT,lens,atlas:atl,screen};
  // ---- assemble
@@ -73,7 +81,7 @@ export async function loadPorsche(ctx={}){
   if(G.attributes.uv){G.setAttribute('aU',G.attributes.uv)}if(G.attributes.color){G.setAttribute('aC',G.attributes.color);G.deleteAttribute('color')}
   (by[node]??=[]).push({G,mat,p:o.position.clone(),s:o.scale.clone()})}
  const add=(node,parent,list)=>{for(const{G,mat,p,s}of by[node]||[]){
-  const m=new T.Mesh(G,mat==='solid'&&/^(cabin|steer)$/.test(node)?solidC:MAT[mat]||solid);m.position.copy(p);m.scale.copy(s);m.name=node+' '+mat;m.castShadow=!/glass|lens|atlas/.test(mat);if(/glass|lens/.test(mat))m.renderOrder=mat==='glass'?4:mat==='lens'?5:3;if(mat==='atlas')m.renderOrder=2;
+  const m=new T.Mesh(G,mat==='solid'&&/^(cabin|steer)$/.test(node)?solidC:MAT[mat]||solid);m.position.copy(p);m.scale.copy(s);m.name=node+' '+mat;m.castShadow=!/glass|lens|atlas/.test(mat);if(/glass|lens/.test(mat))m.renderOrder=mat==='glass'?4:mat==='lens'?5:3;if(mat==='atlas')m.renderOrder=2;if(mat==='screen')m.onBeforeRender=()=>glide();
   if(/lens|atlas|screen/.test(mat)||/^(cabin|steer|cal)/.test(node))m.layers.set(1);
   parent.add(m);list.push(m)}};
  add('body',root,near);add('cabin',root,near);add('far_body',root,far);
@@ -89,25 +97,41 @@ export async function loadPorsche(ctx={}){
  const sh=new T.Mesh(new T.PlaneGeometry(2.7,5.4),new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,vertexShader:'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`varying vec2 v;float bx(vec2 p,vec2 b,float r,float s){vec2 q=abs(p)-b+r;return 1.-smoothstep(-s,s*.75,length(max(q,0.))+min(max(q.x,q.y),0.)-r);}
   void main(){float a=.90*bx(v,vec2(.86,2.16),.45,.30);vec2 w=vec2(abs(v.x),v.y);a=max(a,.97*bx(w-vec2(.79,1.225),vec2(.12,.13),.05,.10));a=max(a,.97*bx(w-vec2(.775,-1.225),vec2(.155,.14),.05,.10));gl_FragColor=vec4(.002,.002,.003,a);}`}));sh.rotation.x=-Math.PI/2;sh.position.y=.008;sh.renderOrder=1;sh.name='contact shadow';sh.layers.set(1);root.add(sh);
+ // glare: what a lamp does to the eye when it looks at you. One quad per headlamp and a wide one for the light bar, all in one draw
+ const GLU={uK:{value:new T.Vector3()}},glare=(()=>{const g=new T.BufferGeometry(),P=[],Q=[],I=[];[[-.74,.69,1.80,1],[.74,.69,1.80,1],[0,.745,-2.16,-1]].forEach(([x,y,z,d],k)=>{for(const[i,j]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(x,y,z);Q.push(i,j,d)}I.push(k*4,k*4+1,k*4+2,k*4,k*4+2,k*4+3)});g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('q',new T.Float32BufferAttribute(Q,3));g.setIndex(I);
+  const m=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:GLU,vertexShader:`attribute vec3 q;uniform vec3 uK;varying vec2 v;varying vec4 c;void main(){v=q.xy;vec4 w=modelMatrix*vec4(position,1.);vec3 e=cameraPosition-w.xyz;float d=length(e);e/=d;float f=dot(e,normalize((modelMatrix*vec4(0.,0.,q.z,0.)).xyz)),far=clamp(d*.06,.55,2.4);vec2 s;
+   if(q.z>0.){float k=uK.x*pow(max(f,0.),5.);c=vec4(vec3(1.,.97,.90)*k*(2.+3.*smoothstep(3.,9.,d)),smoothstep(3.5,8.,d));s=vec2(.62)*far*(.35+.65*k);}else{float k=pow(max(f,0.),2.);c=vec4(vec3(1.,.022,.006)*k*(uK.y*.30+uK.z*1.5),0.);s=vec2(.95+.22*far,.30*far);}
+   vec4 p=viewMatrix*vec4(w.xyz+e*(q.z>0.?.05:.34),1.);p.xy+=q.xy*s;p=projectionMatrix*p;vec4 f0=projectionMatrix*viewMatrix*vec4(w.xyz+e*.62,1.);p.z=f0.z/f0.w*p.w;gl_Position=dot(c.rgb,vec3(1.))<.004?vec4(2.,2.,2.,1.):p;}`,
+   // close to, a wide veil; from a few metres on a small hot core, a thin wide falloff and a faint streak, so that lamp and wing stay readable
+   fragmentShader:`varying vec2 v;varying vec4 c;void main(){float r=dot(v,v),g=max(0.,1.-r),x=max(0.,1.-abs(v.x));
+   gl_FragColor=vec4(c.rgb*mix(g*g*g*.35+exp(-r*26.)*.9+exp(-abs(v.y)*26.)*x*.10,g*g*(.022+.10*exp(-r*9.))+exp(-r*150.)*1.1+exp(-abs(v.y)*70.)*x*x*.05,c.a),1.);}`}));m.frustumCulled=false;m.renderOrder=7;m.name='glare';root.add(m);return m})();
  // ---- lights
  const st={head:0,tail:0,brake:0,reverse:0,indicatorL:0,indicatorR:0,interior:0},E=U.uEm.value,CO=U.uCo.value;
  CO[0].set(.30,.33,.36);CO[1].set(.45,.47,.50);CO[2].set(.16,.004,.006);CO[3].set(.12,.004,.005);CO[4].set(.14,.004,.006);CO[5].set(.30,.31,.32);CO[6].set(.09,.085,.08);CO[7].set(.09,.085,.08);CO[8].set(.02,.02,.03);CO[9].set(.05,.05,.05);CO[10].set(.045,.002,.003);
  const set=(o={})=>{for(const k in o)if(k in st)st[k]=+o[k]||0;const pos=Math.max(st.head,st.tail),b=st.brake;
-  E[0].set(0xf4f7ff).multiplyScalar(42*st.head);E[1].set(0xeef3ff).multiplyScalar(17*pos);E[2].set(0xff0800).multiplyScalar(2.6*pos+9.4*b);E[3].set(0xff0800).multiplyScalar(1.1*pos+11*b);E[4].set(0xff0800).multiplyScalar(12*b);E[5].set(0xfff6e8).multiplyScalar(16*st.reverse);
-  E[6].set(0xff6a00).multiplyScalar(st.indicatorL>0?20:0);E[7].set(0xff6a00).multiplyScalar(st.indicatorR>0?20:0);U.uSw.value.set(st.indicatorL,st.indicatorR);E[8].set(0x8fb4ff).multiplyScalar(.25*pos+.7*st.interior);E[9].set(0xcfd8e6).multiplyScalar(.05+.10*pos);
+  E[0].set(0xf4f7ff).multiplyScalar(42*st.head);E[1].set(0xeef3ff).multiplyScalar(17*pos);E[2].set(0xff0300).multiplyScalar(1.7*pos+5.2*b);E[3].set(0xff0300).multiplyScalar(.9*pos+6*b);E[4].set(0xff0300).multiplyScalar(7*b);E[5].set(0xfff6e8).multiplyScalar(16*st.reverse);
+  E[6].set(0xff6a00).multiplyScalar(st.indicatorL>0?20:0);E[7].set(0xff6a00).multiplyScalar(st.indicatorR>0?20:0);U.uSw.value.set(st.indicatorL,st.indicatorR);GLU.uK.value.set(st.head,pos,b);glare.visible=pos+b>0;E[8].set(0x8fb4ff).multiplyScalar(.25*pos+.7*st.interior);E[9].set(0xcfd8e6).multiplyScalar(.05+.10*pos);
   U.uGlow.value.set(0xffe2c0).multiplyScalar(3.4*st.interior).add(c3(0xbfd0ff,.25+.35*pos))};set({});
  // ---- instruments: curved display on the left part of the canvas, centre screen below it
  const Q={mph:0,rpm:0,gear:'P',mode:'NORMAL',odo:1963,time:'19:11',range:287};
  const F=(s,w=500)=>`${w} ${s}px "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif`,tx=(s,x,y,f,c='#eef1f5',a='center')=>{g.font=f;g.fillStyle=c;g.textAlign=a;g.fillText(s,x,y)};
- function dash(o={}){Object.assign(Q,o);{const g=Q.gear;Q.gearT=typeof g==='number'?(g<0?'R':g===0?'N':'D'+g):g;if(o.time!==undefined&&typeof o.time!=='string'){const m=19*60+11+Math.floor(o.time/60);Q.clock=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}else if(o.time)Q.clock=o.time;if(String(Q.mode).length<3)Q.mode='SPORT'}g.fillStyle='#020304';g.fillRect(0,0,1024,1024);const pi=Math.PI;
+ // letter samples, one row per size: [characters, font, top of the row, height, baseline]. LET[k][letter] = [x in the samples, advance]
+ const ROW=[['0123456789',F(74,600),836,88,66],['PRNDSM123456789',F(46,700),926,58,44],['0123456789.:',F(25,600),986,36,26]],LET=ROW.map(()=>({}));
+ const AN0=Math.PI*.75,AN1=Math.PI*2.12,an=r=>AN0+(AN1-AN0)*Math.min(1,Math.max(0,r/9000));let slot=0,bar=0,faceKey='',needle=NaN,seen=-1;
+ const set1=(k,str,x,base,al)=>{const L=LET[k],R=ROW[k];let w=0;for(const c of str)w+=L[c]?.[1]||0;x-=w*al;for(const c of str){const l=L[c];if(!l||slot>12)continue;DU.uGa.value[slot].set(x-3,base-R[4],l[0],R[2]);DU.uGs.value[slot++].set(l[1]+6,R[3]);x+=l[1]}};
+ // the needle glides between calls, by the page's clock
+ const glide=()=>{const t=ctx.U?.uTime?.value??-1,d=t-seen;if(d){needle=t>=0&&d>0&&d<.3&&needle===needle?needle+(Q.rpm-needle)*(1-Math.exp(-d*22)):Q.rpm;seen=t}else if(needle!==needle||t<0)needle=Q.rpm;const a=an(needle);DU.uNd.value.set(Math.cos(a),Math.sin(a))};
+ function dash(o={}){Object.assign(Q,o);const h=Q.gear,gear=typeof h==='number'?(h<0?'R':h===0?'N':'D'+h):String(h);if(o.time!==undefined&&typeof o.time!=='string'){const m=19*60+11+Math.floor(o.time/60);Q.clock=String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}else if(o.time)Q.clock=o.time;if(String(Q.mode).length<3)Q.mode='SPORT';
+  const key=Q.mode+Q.odo+' '+Q.range;if(key!==faceKey){faceKey=key;face()}
+  slot=0;set1(0,String(Math.round(Math.abs(Q.mph))),512,218,.5);set1(1,gear,612,346,.5);set1(2,Q.clock||'19:11',412,346,.5);set1(2,(Math.max(0,Q.rpm-1500)/7500*1.1).toFixed(1),950-bar,246,1);while(slot<13)DU.uGs.value[slot++].set(0,0);if(!ctx.U?.uTime)glide()}
+ function face(){g.fillStyle='#020304';g.fillRect(0,0,1024,1024);const pi=Math.PI;
   // curved display 1024x380: rev counter in the middle, speed inside it, side dials
-  const cx=512,cy=196,R=158,a0=pi*.75,a1=pi*2.12,an=r=>a0+(a1-a0)*Math.min(1,Math.max(0,r/9000));g.lineCap='butt';g.strokeStyle='#3b4047';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R+8,a0-.06,a1+.06);g.stroke();g.strokeStyle='#d5121a';g.lineWidth=13;g.beginPath();g.arc(cx,cy,R-2,an(7500),an(9000));g.stroke();
+  const cx=512,cy=196,R=158,a0=AN0,a1=AN1;g.lineCap='butt';g.strokeStyle='#3b4047';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R+8,a0-.06,a1+.06);g.stroke();g.strokeStyle='#d5121a';g.lineWidth=13;g.beginPath();g.arc(cx,cy,R-2,an(7500),an(9000));g.stroke();
   for(let i=0;i<=45;i++){const a=an(i*200),b=i%5===0;g.strokeStyle=i>=37.5?'#ff4a50':'#e8ecf1';g.lineWidth=b?4:2;g.beginPath();g.moveTo(cx+Math.cos(a)*(R+4),cy+Math.sin(a)*(R+4));g.lineTo(cx+Math.cos(a)*(R-(b?18:9)),cy+Math.sin(a)*(R-(b?18:9)));g.stroke()}
   for(let i=0;i<=9;i++){const a=an(i*1000);tx(i,cx+Math.cos(a)*(R-36),cy+Math.sin(a)*(R-36)+10,F(27,600))}
-  {const a=an(Q.rpm);g.strokeStyle='#ff2a2a';g.lineWidth=5;g.beginPath();g.moveTo(cx+Math.cos(a)*62,cy+Math.sin(a)*62);g.lineTo(cx+Math.cos(a)*(R-4),cy+Math.sin(a)*(R-4));g.stroke()}
-  tx(Math.round(Math.abs(Q.mph)),cx,cy+22,F(74,600));tx('mph',cx,cy+48,F(20),'#9aa3ad');tx(Q.gearT,cx+100,cy+150,F(46,700),'#fff');tx(String(Q.mode).toUpperCase(),cx,cy+92,F(17,600),'#c9ced4');
-  for(const[x,t,rows]of[[178,'CAR',[['Range',Q.range+' mi'],['Trip',Number(Q.odo).toLocaleString('en-GB')+' mi'],['Outside','6 °C']]],[846,'GTS',[['Oil','104 °C'],['Coolant','90 °C'],['Boost',(Math.max(0,Q.rpm-1500)/7500*1.1).toFixed(1)+' bar']]]]){tx(t,x,92,F(22,700),'#8d96a0');g.strokeStyle='#23282e';g.lineWidth=2;g.beginPath();g.moveTo(x-104,106);g.lineTo(x+104,106);g.stroke();rows.forEach((r,i)=>{tx(r[0],x-100,150+i*48,F(23),'#a3acb6','left');tx(r[1],x+104,150+i*48,F(25,600),'#eef1f5','right')})}
-  tx(Q.clock||'19:11',64,40,F(24,600),'#cfd5dc');tx('BRIGGATE FM',960,40,F(20,600),'#8d96a0','right');
+  tx('mph',cx,cy+48,F(20),'#9aa3ad');tx(String(Q.mode).toUpperCase(),cx,cy+92,F(17,600),'#c9ced4');
+  for(const[x,t,rows]of[[178,'CAR',[['Range',Q.range+' mi'],['Trip',Number(Q.odo).toLocaleString('en-GB')+' mi'],['Outside','6 °C']]],[846,'GTS',[['Oil','104 °C'],['Coolant','90 °C'],['Boost',' bar']]]]){tx(t,x,92,F(22,700),'#8d96a0');g.strokeStyle='#23282e';g.lineWidth=2;g.beginPath();g.moveTo(x-104,106);g.lineTo(x+104,106);g.stroke();rows.forEach((r,i)=>{tx(r[0],x-100,150+i*48,F(23),'#a3acb6','left');tx(r[1],x+104,150+i*48,F(25,600),'#eef1f5','right')})}
+  bar=g.measureText(' bar').width;ROW.forEach(([str,f,y,,b],k)=>{let x=4;for(const c of str){tx(c,x+3,y+b,f,k===2?'#eef1f5':k?'#fff':'#eef1f5','left');const w=g.measureText(c).width;LET[k][c]=[x,w];x+=Math.ceil(w)+12}});
   // centre screen 1024x430 at y 400: a plain map of the streets round here, and a media tile
   g.save();g.translate(0,400);g.fillStyle='#07090c';g.fillRect(0,0,1024,430);g.beginPath();g.roundRect(92,16,560,398,16);g.clip();g.fillStyle='#10151b';g.fillRect(92,16,560,398);g.lineCap='round';
   const rd=(p,w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()};for(const[p,w]of[[[[80,150],[660,120]],20],[[[250,20],[290,430]],13],[[[430,20],[446,430]],15],[[[560,20],[590,430]],11],[[[80,300],[660,262]],11],[[[120,20],[150,430]],8]])rd(p,w,'#2b333c');rd([[262,410],[256,141],[440,131],[446,262]],8,'#2f7bff');

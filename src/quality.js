@@ -1,9 +1,9 @@
 // Low / Medium / High picture settings, automatic choice, and a governor that keeps the frame rate up. OWNER: lead
 // geometry detail and texture size (geo, tex) are fixed when the page loads; everything else changes live.
 export const TIERS={
- low:   {geo:0,tex:512, avatars:10,ratio:1.25,area:1.0e6,floor:.6, msaa:2,ao:0, bloom:0,taps:3,ripple:0,refl:512, near:0, caps:0, skin:22,mid:21,every:2,aniso:4, fps:30},
- medium:{geo:1,tex:512, avatars:20,ratio:1.25,area:2.1e6,floor:.65,msaa:2,ao:12,bloom:1,taps:5,ripple:0,refl:768, near:6, caps:6, skin:28,mid:28,every:1,aniso:8, fps:40},
- high:  {geo:1,tex:1024,avatars:20,ratio:1.75,area:5.2e6,floor:.75,msaa:4,ao:24,bloom:1,taps:7,ripple:1,refl:1024,near:14,caps:14,skin:43,mid:34,every:1,aniso:12,fps:50}};
+ low:   {geo:0,tex:512, avatars:10,ratio:1.25,area:1.0e6,floor:.6, msaa:2,ao:0, bloom:1,taps:3,ripple:0,refl:384, near:0, caps:0, skin:22,mid:21,every:1,aniso:4, ssr:0,ssrScale:.5,detail:36,mfar:48,fps:42},
+ medium:{geo:1,tex:512, avatars:20,ratio:1.25,area:2.1e6,floor:.65,msaa:2,ao:12,bloom:1,taps:5,ripple:0,refl:768, near:6, caps:6, skin:28,mid:28,every:1,aniso:8, ssr:5,ssrScale:.5,detail:85,mfar:110,fps:52},
+ high:  {geo:1,tex:1024,avatars:20,ratio:1.75,area:5.2e6,floor:.75,msaa:4,ao:24,bloom:1,taps:7,ripple:1,refl:1024,near:14,caps:14,skin:43,mid:34,every:1,aniso:12,ssr:9,ssrScale:1, detail:140,mfar:220,fps:58}};
 const Q=typeof location==='undefined'?new URLSearchParams():new URLSearchParams(location.search),coarse=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches;
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
 export function gpuName(){try{const c=document.createElement('canvas'),g=c.getContext('webgl2',{powerPreference:'high-performance'}),e=g?.getExtension('WEBGL_debug_renderer_info'),n=g?String(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)):'none';g?.getExtension('WEBGL_lose_context')?.loseContext();return n}catch{return''}}
@@ -24,7 +24,23 @@ export const set=n=>{const g=cfg.geo,t=cfg.tex,a=cfg.avatars;Object.assign(cfg,T
 // pixel ratio for a window: never more than the tier's pixel budget, scaled by the governor
 export const ratio=(w,h,s=1)=>Math.max(.45,Math.min(devicePixelRatio||1,cfg.ratio,Math.sqrt(cfg.area/(w*h)))*s);
 // Governor. Feed it frame times; it answers with a new resolution scale, or 'down' when resolution alone cannot help.
-export function governor(){let s=1,buf=[],good=0,hold=0;return{get scale(){return s},reset(k=1){s=k;buf=[];good=0;hold=30},tick(ms){
+// It remembers where it settled, so the next visit starts there instead of stuttering its way down.
+export function governor(){let s=Math.min(1,Math.max(.5,+store.get('briggate-s:'+cfg.name)||1)),buf=[],good=0,hold=0;return{get scale(){return s},reset(k=+store.get('briggate-s:'+cfg.name)||1){s=k;buf=[];good=0;hold=30},tick(ms){
  if(ms>400){buf=[];return null}if(hold>0){hold--;return null}buf.push(ms);if(buf.length<45)return null;const m=buf.slice().sort((a,b)=>a-b)[27];buf=[];const want=1000/cfg.fps;
- if(m>want*1.12){good=0;const n=Math.max(cfg.floor,s*Math.max(.72,Math.sqrt(want/m)*.98));if(s-n>.02){s=n;hold=20;return{scale:s}}if(m>want*1.35)return'down';return null}
- if(m<want*.62&&s<1){if(++good>=4){good=0;s=Math.min(1,s*1.12);hold=20;return{scale:s}}}else good=0;return null}}}
+ if(m>want*1.12){good=0;// one decided step: every change of size costs a visible hitch
+  const n=Math.max(cfg.floor,s*Math.max(.62,Math.pow(want/m,.85)*.95));if(s-n>.04){s=n;hold=24;store.set('briggate-s:'+cfg.name,s.toFixed(3));return{scale:s}}if(m>want*1.35)return'down';return null}
+ if(m<want*.6&&s<1){if(++good>=8){good=0;s=Math.min(1,s*1.2);hold=24;store.set('briggate-s:'+cfg.name,s.toFixed(3));return{scale:s}}}else good=0;return null}}}
+// film response and exposure of the whole page. ACES Filmic keeps lamps and neon coloured while the sky stays dark
+export const TONE={map:4,exposure:1.28}; // 4 = THREE.ACESFilmicToneMapping
+// lit lettering is drawn this much brighter than it was baked, so that it glows
+export const NEON=1.9;
+// What this graphics chip can draw into. Call once with the page's own context, before the first picture. false = no half-float pictures, so nothing can
+// be shown. Otherwise the smoothing of every tier is held to what works here (0 = none)
+export function probe(g){const F=g.RGBA16F,RB=g.RENDERBUFFER,FB=g.FRAMEBUFFER;if(!['EXT_color_buffer_float','EXT_color_buffer_half_float'].map(n=>g.getExtension(n)).some(Boolean))return false;
+ const whole=f=>{const b=g.createFramebuffer();g.bindFramebuffer(FB,b);const free=f(),r=g.checkFramebufferStatus(FB)===g.FRAMEBUFFER_COMPLETE;g.bindFramebuffer(FB,null);g.deleteFramebuffer(b);free();return r};
+ if(!whole(()=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texStorage2D(g.TEXTURE_2D,1,F,4,4);g.framebufferTexture2D(FB,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,t,0);g.bindTexture(g.TEXTURE_2D,null);return()=>g.deleteTexture(t)}))return false;
+ const can=[...(g.getInternalformatParameter(RB,F,g.SAMPLES)||[])].sort((a,b)=>a-b),top=can.at(-1)||0,smooth=n=>whole(()=>{const q=[[F,g.COLOR_ATTACHMENT0],[g.DEPTH_COMPONENT24,g.DEPTH_ATTACHMENT]].map(([f,at])=>{const r=g.createRenderbuffer();g.bindRenderbuffer(RB,r);g.renderbufferStorageMultisample(RB,n,f,4,4);g.framebufferRenderbuffer(FB,at,RB,r);return r});g.bindRenderbuffer(RB,null);return()=>q.forEach(r=>g.deleteRenderbuffer(r))}),
+  // a count between two supported ones is rounded up by the driver, so ask for the wanted one first
+  best=want=>[want,...can].find(n=>n>1&&n<=top&&smooth(n))||0;for(const t of[...Object.values(TIERS),cfg])t.msaa=best(t.msaa);return true}
+// small things in shop windows: not drawn beyond cfg.detail metres, and on phones not in the mirror either
+export const markFine=m=>{if(/^(gloss|chrome|mann|fab|leaf|photo|decal|gilt)$/.test(m.name))m.userData.fine=1;if(/^(wood|metal)$/.test(m.name))m.userData.mid=1;if(LOW&&/^(gloss|mann|metal|wood)$/.test(m.name))m.layers.set(1)};

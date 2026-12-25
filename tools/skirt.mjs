@@ -1,0 +1,16 @@
+// sh tools/turn.sh node tools/skirt.mjs [verbose] : does anybody on The Headrow, Briggate's own crowd included, walk through a shelter, a bench, a post or somebody standing?
+// Walks everyone along his whole path in the real page, then counts people who overlap over ten minutes.
+import {CHROME,ANGLE} from './chrome.mjs';
+import p from 'puppeteer-core';import {serve} from './serve.mjs';import {load} from './traffic/load.mjs';
+const v=process.argv[2]==='verbose',m=await load("export {STOPS,atKerb} from './src/city/streetplan.js'"),BOX=m.STOPS.map(s=>({...m.atKerb(s.px,s.n,.6)})),s=await serve(),b=await p.launch({executablePath:CHROME,headless:true,args:[ANGLE,'--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu']});
+try{const g=await b.newPage();g.on('pageerror',e=>console.log('PAGEERR',e.message));await g.goto(s.url+'?cap&city&q='+(process.env.Q||'high'));await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:80000});
+ const r=await g.evaluate(BOX=>{const L=LEEDS,all=L.life.people,W=all.filter(q=>q.walk&&q.arc!==true),still=all.filter(q=>!q.walk&&q.arc!==true&&-q.point.z>112),solids=L.city.solids.filter(s=>!s.poly&&s.r),out=[],
+  // the shelter itself, in its own axes: two end panels, the back, the perch
+  parts=[[-1.95,-1.95,-2.05,-.55],[1.87,2.03,-2.0,-.6],[-1.95,1.95,-2.05,-2.05],[-1.6,.5,-1.93,-1.65]],near=(x,n,r)=>{for(const[i,p]of BOX.entries()){const c=-p.un,k=p.ux,dx=x-p.x,dn=n-p.n,u=dx*c+dn*k,z=dx*p.ux+dn*p.un;if(Math.abs(u)>4||Math.abs(z)>4)continue;for(const[j,b]of parts.entries()){const a=Math.max(b[0]-u,0,u-b[1]),d=Math.max(b[2]-z,0,z-b[3]);if(Math.hypot(a,d)<r)return'shelter '+i+' '+['west end','poster','back','perch'][j]}}
+   for(const o of solids)if(Math.hypot(o.x-x,-o.z-n)<o.r+r-.12)return'post r'+o.r+' at '+o.x.toFixed(1)+','+(-o.z).toFixed(1);for(const o of still)if(Math.hypot(o.point.x-x,-o.point.z-n)<.36)return'person '+o.i;return''};
+  let far=0;for(const q of W){const hits={};let a=null;for(let s=0;s<700;s+=.12){const p=q.point(s),n=-p.z;if(a){const d=Math.hypot(p.x-a[0],n-a[1]);if(d<1&&n>112)far=Math.max(far,d/.12)}a=[p.x,n];if(n<112)continue;const h=near(p.x,n,.2);if(h)hits[h]=(hits[h]||0)+1}for(const h in hits)out.push([q.i,h])}
+  const pair={};let worst={},sum=0;for(let t=30;t<630;t+=.5){const P=[...W.map(q=>{const p=q.point(t*q.speed);return[q.i,p.x,-p.z]}).filter(p=>p[2]>112),...still.map(q=>[q.i,q.point.x,-q.point.z])];for(let i=0;i<P.length;i++)for(let j=0;j<i;j++){const d=Math.hypot(P[i][1]-P[j][1],P[i][2]-P[j][2]);if(d<.33){sum+=.5;const k=P[i][0]+'+'+P[j][0];pair[k]=(pair[k]||0)+1;worst[k]=P[i].map(v=>v.toFixed(1)).join()}}}
+  return{sum,n:W.length,out,far,pair:Object.entries(pair).map(([k,v])=>k+' '+v/2+' s near '+worst[k])}},BOX);
+ const by={};for(const[i,h]of r.out)(by[h]??=[]).push(i);console.log(r.n+' walkers, '+new Set(r.out.map(o=>o[0])).size+' of them walk through something:');for(const h in by)console.log('  '+h+': '+by[h].join(' '));
+ console.log('fastest along his path: '+r.far.toFixed(2)+' times his own speed; pairs that overlap within ten minutes: '+r.pair.length+', '+r.sum+' s in all');if(v)for(const q of r.pair)console.log('  '+q);console.log(r.out.length?'FAIL':'PASS');process.exitCode=r.out.length?1:0
+}finally{await b.close();s.close()}

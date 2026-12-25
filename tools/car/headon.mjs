@@ -1,0 +1,12 @@
+// sh tools/turn.sh node tools/car/headon.mjs <outdir> [high|medium|low] [names,comma|all] : the car on the finished page. h3..h60 = head-on at that many metres, v0..v3 = the four driving views at speed (rain on the lens and all), s0..s3 the same at a standstill, w0..w3 just after a big splash, L2/R2 the head turned left/right, b7/b32 from behind (b32: far level of detail)
+import {CHROME,ANGLE} from '../chrome.mjs';
+import p from 'puppeteer-core';import fs from 'fs';import {serve} from '../serve.mjs';
+const [,,out='shots/car/headon',q='high',want='all']=process.argv,W=1600,H=900,s=await serve(),b=await p.launch({executablePath:CHROME,headless:true,args:[ANGLE,'--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu']});
+try{const g=await b.newPage();g.on('pageerror',e=>console.log('PAGEERR',e.stack?.slice(0,900)));g.on('console',m=>{const t=m.text();if(m.type()==='error'&&!/404/.test(t)||m.type()==='warn'&&!/X3595|X4000|X4008|ReadPixels/.test(t))console.log('['+m.type()+']',t.slice(0,3000))});
+ await g.setViewport({width:W,height:H});await g.goto(s.url+'?cap&city&q='+q);await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:120000});const e=await g.evaluate('window.LEEDS_ERR');if(e)throw Error(e);await g.evaluate((w,h)=>LEEDS.size(w,h,1),W,H);fs.mkdirSync(out,{recursive:true});
+ for(const k of want==='all'?'h3,h5,h10,h15,h60,v0,v1,v2,v3,s0,w0,w2,L2,R2,b7,b32'.split(','):want.split(',')){const d=await g.evaluate(k=>{const L=LEEDS,D=L.drive,E=Math.PI/2-.1741,c=k[0],n=+k.slice(1),x=-98,y=134.4,dx=Math.sin(E),dn=-Math.cos(E),v=c==='s'?0:20;L.fx.drops=0;
+   if(c==='h'||c==='b'){const f=c==='h'?1:-1;L.cam.up.set(0,1,0);D.puppet({x,n:y,yaw:E,v:0,lights:true,snap:true},20,0);L.cam.fov=f<0?(n>20?6:24):n<4?30:n<8?34:n<30?28:14;L.cam.updateProjectionMatrix();const o=f<0?1.6:0,a=L.hook.P(x+f*dx*(n+2.2)+dn*o,y+f*dn*(n+2.2)-dx*o,n<4?1.15:1.5),t=L.hook.P(x+f*dx*2,y+f*dn*2,.75);L.look(a,t);for(let i=0;i<4;i++)L.draw(20+i/60)}
+   else{while(D.view!==n)D.nextView();for(let i=0;i<150;i++){const t=20+i/60,o=v*(i/60-2.4);D.puppet({x:x+dx*o,n:y+dn*o,yaw:E,v,a:0,dist:o,gear:3,rpm:v?4600:900,lights:true,brake:0,snap:!i},t,1/60);D.camera(1/60,{dx:c==='L'&&i===120?.9:c==='R'&&i===120?-.9:0,dy:0},L.cam);if(c==='w')L.fx.drops=.6;if(i>145)L.draw(t)}}
+   return L.R.domElement.toDataURL('image/jpeg',.93)},k);fs.writeFileSync(`${out}/${q}-${k}.jpg`,Buffer.from(d.split(',')[1],'base64'))}
+ console.log('done',q,await g.evaluate(()=>LEEDS.info.render.calls+' calls'))
+}finally{await b.close();s.close()}

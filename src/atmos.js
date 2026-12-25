@@ -3,12 +3,13 @@ import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.j
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import {Pass,FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js';
 import {FXAAShader} from 'three/examples/jsm/shaders/FXAAShader.js';
-import {U} from './materials.js';import {cfg} from './quality.js';
+import {U} from './materials.js';import {cfg} from './quality.js';import {makeHistory} from './ssr.js';
 import {SLOPE,N0} from './kit.js';
 import {Wf,Ef,ix} from './street.js';
 
-const EXPOSURE_BIAS=0., FOG_DENSITY=.0092, GRADE_STRENGTH=.87;
+const EXPOSURE_BIAS=0., FOG_DENSITY=.0092;
 const vertexShader=`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 export async function makeSky({scene}){
   const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
@@ -122,6 +123,7 @@ void main(){
   float dist=length(p);
   vec3 ray=mat3(world)*p/dist;
   vec3 c=texture2D(colour,v).rgb;
+  if(!(dot(c,vec3(1.))<1e6))c=vec3(0.); // one bad number must not spread through the glow
   #ifndef MOBILE
     #if AO>0
     if(dist<65.)c*=mix(obscurance(p),1.,smoothstep(40.,65.,dist));
@@ -165,15 +167,27 @@ void main(){
       c+=vec3(1.,.857,.687)*lights[i].w*(.00081*integral+.017*core)*exp(-.016*a)*mix(1.,.4,inside);
     }
   }
-  gl_FragColor=vec4(c,1.);
+  // very bright pure colours turn orange or white on film: hold brake lights and neon where they keep their colour
+  float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),lim=mix(60.,2.7,smoothstep(.72,.95,(mx-mn)/max(mx,1e-3)));
+  gl_FragColor=vec4(c*min(1.,lim/max(mx,1e-3)),1.);
 }`;
 
 
-export function makePost({R,scene,cam,low,lamps}){
+// the same glow for phones and small laptops: a quarter and a twelfth of the size, three small draws and one that adds them
+class LightGlow extends Pass{constructor(){super();this.needsSwap=false;const rt=()=>new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false}),m=(f,o={})=>new FullScreenQuad(new T.ShaderMaterial({vertexShader,depthTest:false,depthWrite:false,uniforms:{a:{value:null},b:{value:null},px:{value:new T.Vector2()}},fragmentShader:'varying vec2 v;uniform sampler2D a,b;uniform vec2 px;'+f,...o}));this.A=rt();this.B=rt();this.C=rt();
+  this.down=m('void main(){vec3 s=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,mod(float(i),2.)*2.-1.);vec3 c=min(texture2D(a,v+o*px*1.5).rgb,vec3(24.));s+=c*smoothstep(1.35,3.5,max(c.r,max(c.g,c.b)));}gl_FragColor=vec4(s*.25,1.);}');
+  this.blur=m('void main(){vec3 s=texture2D(a,v).rgb*.2;for(int i=0;i<8;i++){float t=float(i)*2.4,r=.55+float(i)*.32;s+=texture2D(a,v+px*r*vec2(cos(t),sin(t))).rgb*.1;}gl_FragColor=vec4(s,1.);}');
+  this.add=m('void main(){gl_FragColor=vec4(texture2D(a,v).rgb*.20+texture2D(b,v).rgb*.26,1.);}',{blending:T.AdditiveBlending,transparent:true})}
+ setSize(w,h){const s=(r,k)=>r.setSize(Math.max(4,Math.round(w/k)),Math.max(4,Math.round(h/k)));s(this.A,4);s(this.B,4);s(this.C,12)}
+ render(R,_,rb){const go=(q,to,a,b,w,h)=>{const u=q.material.uniforms;u.a.value=a;u.b.value=b;u.px.value.set(1/w,1/h);R.setRenderTarget(to);q.render(R)},ac=R.autoClear;R.autoClear=false;
+  go(this.down,this.A,rb.texture,null,rb.width,rb.height);go(this.blur,this.B,this.A.texture,null,this.A.width,this.A.height);go(this.blur,this.C,this.B.texture,null,this.C.width*.8,this.C.height*.8);go(this.add,rb,this.B.texture,this.C.texture,1,1);R.autoClear=ac}}
+// fx = {blur,shock,drops}, 0..1, written by the driving effects: speed blur at the edges, colour split and flash of a crash, rain on the lens
+export function makePost({R,scene,cam,low,lamps,fx={blur:0,shock:0,drops:0}}){
+  const uFx={value:new T.Vector4()},uEye={value:new T.Vector4()}; // uEye: 1 in the driver's seat, where the head points (yaw, pitch as a share of the picture), for the drops
   R.toneMappingExposure*=2**EXPOSURE_BIAS;
   const hdr=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:cfg.msaa,depthTexture:new T.DepthTexture(4,4)});
   const comp=new EffectComposer(R,new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,depthBuffer:false}));
-  const lights=U.uNear;
+  const lights=U.uNear,history=makeHistory(R);
   const rain=drizzle(R,scene,lights,low);
   const pixel={value:new T.Vector2()};
   const airM=new T.ShaderMaterial({vertexShader,fragmentShader:air,
@@ -182,32 +196,58 @@ export function makePost({R,scene,cam,low,lamps}){
       world:{value:cam.matrixWorld},inv:{value:cam.projectionMatrixInverse},time:U.uTime,
       aO:U.uArcO,aD:U.uArcD
     }});comp.addPass(new ShaderPass(airM));
-  const bloom=low?null:new UnrealBloomPass(new T.Vector2(4,4),.145,.56,1.75);if(bloom){bloom.enabled=!!cfg.bloom;comp.addPass(bloom)}
+  // glow round everything brighter than white: lamps, headlights, brake lights, neon. Half resolution, a quarter on phones
+  const bloom=low?new LightGlow():new UnrealBloomPass(new T.Vector2(4,4),.27,.72,1.35);bloom.enabled=!!cfg.bloom;if(!low)bloom.highPassUniforms.smoothWidth.value=2.2;
+  // by the strongest channel, not by luminance: a red brake light or blue neon glows as readily as a white lamp
+  if(!low){const m=bloom.materialHighPassFilter,q=m.fragmentShader.replace(/float v = luminance\( texel\.xyz \);/,'texel.rgb=min(texel.rgb,vec3(24.));float v=max(texel.r,max(texel.g,texel.b));');if(q===m.fragmentShader)console.warn('bloom: threshold not patched');m.fragmentShader=q;m.needsUpdate=true}
+  comp.addPass(bloom);
+  // look.x saturation, y contrast curve, z black lift, w vignette
+  const look={value:new T.Vector4(.99,.04,.004,.55)};
   comp.addPass(new OutputPass());
   const aa=new ShaderPass(FXAAShader);
   if(!low)comp.addPass(aa);
-  comp.addPass(new ShaderPass(new T.ShaderMaterial({vertexShader,defines:low?{MOBILE:1}:{},uniforms:{tDiffuse:{value:null},time:U.uTime,pixel},
-    fragmentShader:`varying vec2 v;uniform sampler2D tDiffuse;uniform float time;uniform vec2 pixel;
+  comp.addPass(new ShaderPass(new T.ShaderMaterial({vertexShader,defines:low?{MOBILE:1}:{},uniforms:{tDiffuse:{value:null},time:U.uTime,pixel,look,fx:uFx,eye:uEye,zbuf:{value:hdr.depthTexture},lens:{value:cam.projectionMatrix}},
+    fragmentShader:`varying vec2 v;uniform sampler2D tDiffuse;uniform float time;uniform vec2 pixel;uniform vec4 look,fx,eye;uniform sampler2D zbuf;uniform mat4 lens;
+    float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    // water on the lens, or on the windscreen from the driver's seat: a few uneven beads that come and go, and now and then one that runs down and leaves a trail.
+    // Returns where the drop bends the light from (xy), how much of it covers this pixel (z) and its glint (w)
+    float clear(vec2 p){return smoothstep(.20,.52,length((p-vec2(.5,.45))*vec2(1.,.8)));} // the middle of the picture stays free
+    vec4 bead(vec2 q,float R,float h){float a=atan(q.y,q.x),k=length(q)/(R*(1.+.12*sin(a*2.+h*40.)+.05*sin(a*3.+h*90.)-.13*sin(a)));if(k>=1.)return vec4(0.);
+      vec2 n=q/R;return vec4(-n*k,1.-smoothstep(.35,1.,k),smoothstep(.34,.0,length(n-vec2(-.24,.42)))*.8+smoothstep(.5,.95,k)*(1.-smoothstep(.8,1.,k))*max(0.,-n.y)*.35);}
+    vec4 water(vec2 u,float amount){vec2 a=vec2(fx.w,1.);vec4 o=vec4(0.);
+      for(int i=0;i<2;i++){float k=i==0?5.:11.;vec2 g=u*a*k+float(i)*3.7,id=floor(g),f=fract(g)-.5;float h=h2(id+float(i)*17.),life=fract(time*.045*(.6+h)+h*7.);
+        vec2 off=(vec2(h,h2(id+2.))-.5)*.5;float on=step(h2(id+5.+floor(time*.045*(.6+h)+h*7.)),amount*.8*clear(v-(f-off)/a/k))*smoothstep(0.,.03,life)*(1.-smoothstep(.6,1.,life));
+        if(on>0.){vec4 b=bead(f-off,mix(.07,.19,h2(id+8.))*(i==0?.8:1.),h);b.zw*=on;if(b.z>o.z)o=vec4(b.xy*(i==0?.055:.03),b.zw);}}
+      float x=u.x*a.x*9.,c=floor(x),T=time*(.10+.07*h2(vec2(c,3.)))+h2(vec2(c,4.)),e=floor(T);T-=e;float h=h2(vec2(c,e)),y=1.08-1.3*(T+.035*sin(T*23.+h*9.)),R=.0115+.007*h;
+      if(h<amount*.55){float w=(fract(x)-.5-(h2(vec2(e,c))-.5)*.4)/9.-.0035*sin(u.y*37.+h*20.),d=u.y-y;vec4 b=bead(vec2(w,d*.72),R,h);b*=smoothstep(.10,.30,abs(v.x-.5));if(b.z>o.z)o=vec4(b.xy*.04,b.zw);
+        float t=(1.-smoothstep(R*.15,R*.5,abs(w)))*smoothstep(0.,R,d)*(1.-smoothstep(.05,.30,d))*(.35+.4*step(.45,h2(vec2(c,floor(u.y*70.)))))*smoothstep(.10,.30,abs(v.x-.5));if(t>o.z)o=vec4(-w*1.2,0.,t,0.);}
+      return o;}
     void main(){
       vec2 q=(v-.5)*vec2(1.,.87);
       float r=dot(q,q);
-      vec3 c=texture2D(tDiffuse,v).rgb;
+      vec2 V=v;
+      vec4 wet=vec4(0.);if(fx.z>.01){wet=water(v+eye.yz,fx.z);if(eye.x>.5)wet.zw*=smoothstep(1.2,1.4,lens[3][2]/(texture2D(zbuf,v).x*2.-1.+lens[2][2]));} // indoors only what lies beyond the glass gets wet
+      vec3 c=texture2D(tDiffuse,V).rgb;
+      if(fx.x>.01){vec2 d=(v-vec2(.5,.52))*r*fx.x*.20;float j=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));for(int i=1;i<7;i++)c+=texture2D(tDiffuse,V-d*(float(i)-.5+j)/6.).rgb;c/=7.;}
       #ifndef MOBILE
-      vec2 ca=pixel*q*r*2.8;
-      c.r=texture2D(tDiffuse,v+ca).r;c.b=texture2D(tDiffuse,v-ca).b;
+      vec2 ca=pixel*q*r*2.8*(1.-min(1.,fx.x*20.))+q*fx.y*.011;
+      if(fx.x<.05||fx.y>.01){c.r=texture2D(tDiffuse,V+ca).r;c.b=texture2D(tDiffuse,V-ca).b;}
+      c+=c*fx.y*.18+fx.y*.012;
       #endif
+      if(wet.z>.004){vec3 s=vec3(0.);float j=h2(gl_FragCoord.xy)*.6;for(int i=0;i<14;i++)s+=texture2D(tDiffuse,clamp(v+wet.xy+vec2(cos(float(i)*2.4+j),sin(float(i)*2.4+j))*vec2(1./fx.w,1.)*.0024*sqrt(float(i)+.5),.001,.999)).rgb;s/=14.;c=mix(c,s*.94,wet.z)+wet.w*(.05+.45*s);}
       float l=dot(c,vec3(.24,.68,.08));
-      vec3 g=mix(vec3(l),c,.91);
-      g*=mix(vec3(.79,.91,1.045),vec3(1.04,1.,.95),smoothstep(.19,.78,l));
-      g=mix(g,g*g*(3.-2.*g),.40)+.004;
-      c=mix(c,g,${GRADE_STRENGTH})*(1.-r*.58);
+      vec3 g=mix(vec3(l),c,look.x);
+      g*=mix(vec3(.84,.94,1.06),vec3(1.02,1.,.97),smoothstep(.10,.70,l)); // cool shadows, warm lights
+      c=(mix(g,g*g*(3.-2.*g),look.y)+look.z)*(1.-r*look.w);
       float h=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))+fract(time*.73)));
       gl_FragColor=vec4(c+(h-.5)*.014,1.);
     }`})));
-  return {composer:comp,tier(){if(bloom)bloom.enabled=!!cfg.bloom;const a=low?0:cfg.ao;if(airM.defines.AO!==a){airM.defines.AO=a;airM.needsUpdate=true}if(hdr.samples!==cfg.msaa){hdr.samples=cfg.msaa;hdr.dispose()}},setSize(w,h,pr){
+  return {composer:comp,history,
+  // prepare the shaders of everything, hidden things too, so that no first appearance stops the picture
+  warm(){R.setRenderTarget(hdr);R.compile(scene,cam);R.setRenderTarget(null);for(const p of R.info.programs)p.getUniforms()},bloom,look,tier(){bloom.enabled=!!cfg.bloom;const a=low?0:cfg.ao;if(airM.defines.AO!==a){airM.defines.AO=a;airM.needsUpdate=true}if(hdr.samples!==cfg.msaa){hdr.samples=cfg.msaa;hdr.dispose()}},setSize(w,h,pr){
     comp.setPixelRatio(pr);comp.setSize(w,h);
     hdr.setSize(Math.floor(w*pr),Math.floor(h*pr));
-    pixel.value.set(1/hdr.width,1/hdr.height);aa.uniforms.resolution.value.copy(pixel.value);
+    pixel.value.set(1/hdr.width,1/hdr.height);history.size(hdr.width,hdr.height);aa.uniforms.resolution.value.copy(pixel.value);
   },render(t,dt){
     // Fade toward the next lamp's distance to avoid popping as the nearest set changes.
     const near=lamps.slice().sort((a,b)=>cam.position.distanceToSquared(a.p)-cam.position.distanceToSquared(b.p));
@@ -216,7 +256,8 @@ export function makePost({R,scene,cam,low,lamps}){
       const a=near[i];
       if(a)l.set(a.p.x,a.p.y,a.p.z,a.I*T.MathUtils.smoothstep(limit-cam.position.distanceTo(a.p),0,4));
     });
-    rain.visible=true;R.setRenderTarget(hdr);R.clear();R.render(scene,cam);rain.visible=false;
+    uFx.value.set(fx.blur||0,fx.shock||0,fx.drops||0,cam.aspect);uEye.value.set(fx.seat||0,fx.yaw||0,fx.pitch||0,0);
+    rain.visible=true;R.setRenderTarget(hdr);R.clear();R.render(scene,cam);rain.visible=false;history.keep(hdr,cam);
     R.setRenderTarget(null);comp.render(dt);
   }};
 }

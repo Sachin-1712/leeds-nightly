@@ -15,8 +15,8 @@ Claude Opus 5.6 and GPT-6.3 agents wrote the code, directed by a person who know
 You need [Node 22](https://nodejs.org) or newer.
 
 ```sh
-git clone --depth 1 https://github.com/Sachin-1712/leeds-after-dark.git
-cd leeds-after-dark
+git clone --depth 1 https://github.com/Sachin-1712/leeds-nightly.git
+cd leeds-nightly
 npm install
 npm start
 ```

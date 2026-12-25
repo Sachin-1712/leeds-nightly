@@ -1,6 +1,7 @@
 // node tools/carwav.mjs out.wav offsetSeconds totalSeconds : the Porsche's engine for the Headrow half of the trailer (same synthesiser as the page)
+// node tools/carwav.mjs proof [file.wav] : drives the real physics through ten situations and measures levels, clipping, clicks and pitch
 import {CHROME} from './chrome.mjs';
-import p from 'puppeteer-core';import fs from 'fs';import {build} from 'esbuild';const [,,out,off,tot]=process.argv;
+import p from 'puppeteer-core';import fs from 'fs';import {build} from 'esbuild';const [,,out,off,tot]=process.argv;if(out==='proof'){await import('./carproof.mjs');process.exit()}
 const r=await build({stdin:{contents:"export {makeCarSound} from './src/city/carsound.js';export {SHOTS,carAt} from './src/city/cine.js'",resolveDir:'.'},bundle:true,format:'iife',globalName:'M',write:false});
 const b=await p.launch({executablePath:CHROME,headless:true,args:['--disable-gpu']});try{const g=await b.newPage();g.on('pageerror',e=>console.log(e.message));await g.goto('about:blank');await g.addScriptTag({content:r.outputFiles[0].text});
 const d=await g.evaluate(async(off,tot)=>{const A=new OfflineAudioContext(2,tot*48000,48000),V=A.createGain(),pan=A.createStereoPanner(),tone=A.createBiquadFilter();tone.type='lowpass';tone.frequency.value=9000;V.gain.value=0;V.connect(tone).connect(pan).connect(A.destination);const S=M.makeCarSound(V);let a=off;

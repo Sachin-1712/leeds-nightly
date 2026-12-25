@@ -49,3 +49,16 @@ export const PATHS=(()=>{const O={},add=(id,pts,o)=>O[id]={id,pts,next:[],...o};
 // signalled junctions: which lanes get green together
 export const SIGNALS={briggate:{phases:[['hE1','hW2'],['ped']],at:[-33.8,124.3]},vicar:{phases:[['hE2'],['vN1','vS2'],['ped']],at:[114,99.4]}};
 // Building footprints that the car and people cannot enter are added by the building modules: see city/index.js `solids`.
+// Back-lane closures (hoardings / gates) and Briggate's corner footprints that keep walking and driving out of open backlands.
+export const BARRIERS=[
+ {a:[-80.4,110.9],b:[-80.4,106.6],kind:'hoard',h:2.8},
+ {a:[-133.5,199.6],b:[-132.5,206.5],kind:'hoard',h:2.8},
+ {a:[-41.5,182.6],b:[-35.0,186.0],kind:'gate',h:2.4},
+ {a:[-18.7,198.4],b:[-15.0,198.1],kind:'gate',h:2.1},
+ {a:[-185.0,196.9],b:[-184.1,214.5],kind:'hoard',h:2.8}];
+const bPoly=(a,b,t=.28)=>{const dx=b[0]-a[0],dn=b[1]-a[1],l=Math.hypot(dx,dn)||1,nx=-dn/l*t,nn=dx/l*t;return[[a[0]-nx,a[1]-nn],[b[0]-nx,b[1]-nn],[b[0]+nx,b[1]+nn],[a[0]+nx,a[1]+nn]]};
+export const LIMITS=[...BARRIERS.map(w=>({poly:bPoly(w.a,w.b)})),
+ {poly:[[-43.7,114.1],[-44.6,103.5],[-66.8,103.1],[-64.1,117.9]]},
+ {poly:[[-28.2,110.5],[-15.4,109.6],[-16.9,99.7],[-29.3,100.0]]}];
+// Unreachable open backlands behind the closures, so a saved position there snaps back inside instead of trapping the visitor.
+export const inBackland=(x,n)=>x<-185.2&&n>197.2||x>-132.8&&n>182.4-(x+39.2)*.1865&&(x<-35?n>182.7+(x+41.5)*.523:n>186.3+(x+35)*.233)&&n>198.3+(x+15.1)*1.13&&n>198.6+(x+18.5)*2.03||x<-44.2&&n<106.5||x<-80.7&&n<110.5&&!(x>-139.5&&x<-116.5&&n>107.8)||x<-141&&n<124.3-(x+33.8)*.173-20||x>-26&&x<94&&n<88;

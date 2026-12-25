@@ -16,6 +16,8 @@ export function startExplore(o){
  const bump=p=>{ // slide round posts, benches and people
    const push=(x,z,r)=>{const dx=p.x-x,dz=p.z-z,d=Math.hypot(dx,dz);if(d<r&&d>1e-4){p.x=x+dx/d*r;p.z=z+dz/d*r}};
    for(const s of still)if(Math.abs(s.x-p.x)<2&&Math.abs(s.z-p.z)<2)push(s.x,s.z,s.r+.24);for(const q of life.people)if(q.walk&&q.dist<2.2)push(q.p.x,q.p.z,.52);hook.bump(push,p,clock())};
+ // the nearest place to stand, at most 40 m away: rings of 24 points, each 40 cm wider
+ const nearest=p=>{const q=p.clone();if(!zone(q))for(let r=.4,ok=false;!ok;r+=.4){if(r>40)return null;for(let a=0;a<24&&!ok;a++){q.set(p.x+Math.cos(a*Math.PI/12)*r,p.y,p.z+Math.sin(a*Math.PI/12)*r);ok=!!zone(q)}}q.y=floorY(q,zone(q))+1.68;return q};
  // ---- places
  const P=(id,name,at,look,spot,r,text)=>({id,name,at,look,spot:spot||at,r:Math.max(r,Math.hypot(at.x-(spot||at).x,at.z-(spot||at).z)+.6),text}),S=(k,i)=>{const a=arcs.find(q=>q.key===k),s=a?.stops[i];if(!s)return null;const m=(d,u,y)=>new V(u,y,-d).applyMatrix4(a.F);return[m(s.d,s.u,s.y??1.65),m(...s.look)]};
  const cs=S('county',0),cd=S('county',1),qs=S('queens',1)||S('queens',0);
@@ -44,14 +46,18 @@ export function startExplore(o){
  const keys={},vel=new V(),exp0=R.toneMappingExposure,sound=makeAudio(),sens=()=>+(mem.get('briggate-look')||1);
  const sync=()=>{const e=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ');yaw=e.y;pit=e.x};
  const hint=s=>{const h=$('hint');h.innerHTML=s||'';h.hidden=!s};
- const walkHint=coarse?'Left pad walks. Drag the picture to look around.':'Click the picture, then look with the mouse and walk with <b>W A S D</b>. <b>Shift</b> hurries, <b>M</b> opens the map, <b>P</b> takes photos, <b>Esc</b> frees the mouse.';
- const driveHint=coarse?'Steer on the left, brake and accelerate on the right.':'<b>W A S D</b> drives, <b>Space</b> is the handbrake, <b>C</b> changes the view, <b>G</b> sounds the horn, <b>L</b> switches the lights, <b>R</b> puts the car back, <b>E</b> gets out.';
+ // Walking and driving go by where a key is (e.code, named by its letter on a QWERTY board), menus by what is printed on it. face: what is printed, as far as known
+ const face={},cap=c=>`<b>${(face[c]||c).toUpperCase()}</b>`,move=()=>`<b>${[...'wasd'].map(c=>(face[c]||c).toUpperCase()).join(' ')}</b>`,menu=c=>'wasd'.includes(Object.keys(face).find(k=>face[k]===c)||'?')?cap(c):`<b>${c.toUpperCase()}</b>`;
+ const walkHint=()=>coarse?'Left pad walks. Drag the picture to look around.':`Click the picture, then look with the mouse and walk with ${move()}. <b>Shift</b> hurries, ${menu('m')} opens the map, ${menu('p')} takes photos, <b>Esc</b> frees the mouse.`;
+ const driveHint=()=>coarse?'Steer on the left, brake and accelerate on the right.':`${move()} drives, <b>Space</b> is the handbrake, ${cap('c')} changes the view, ${cap('g')} sounds the horn, ${cap('l')} switches the lights, ${cap('r')} puts the car back, ${menu('e')} gets out.`;
+ let said='';const relabel=()=>{const h=$('hint');if(!h.hidden&&h.innerHTML===said)hint(modeHint());if(mode!=='drive')$('use').innerHTML=getIn()},modeHint=()=>said=mode==='walk'?walkHint():mode==='drive'?driveHint():'',getIn=()=>(coarse?'':menu('e'))+'Get in';
+ if(!coarse)navigator.keyboard?.getLayoutMap?.().then(m=>{for(const[c,k]of m)if(/^Key[A-Z]$/.test(c))face[c[3].toLowerCase()]=k;relabel()}).catch(()=>{});
  const lens=()=>{cam.fov=mode==='photo'?zoom||fov0():fov0();cam.updateProjectionMatrix()};
  function set(m){const was=mode;if(m!=='tour'&&was==='tour'){sync();roll=0;base=cam.position.y;if(!zone(cam.position)||Math.abs(cam.position.y-1.68-floorY(cam.position,zone(cam.position)))>1.2){G.look(GP(-44,20,1.68),GP(-41,60,4));sync();base=cam.position.y}}
    mode=m;document.body.dataset.mode=m;$('bt').textContent=m==='tour'?'Walk around':'Play the trailer';$('pad').hidden=!(coarse&&m!=='tour');$('photobar').hidden=m!=='photo';$('ui').hidden=m==='photo';$('dot').hidden=!(lock&&m==='walk');
-   $('driveui').hidden=m!=='drive';$('use').hidden=m!=='drive'||!coarse;$('use').innerHTML=m==='drive'?'Get out':(coarse?'':'<b>E</b>')+'Get in';$('pad').hidden=!(coarse&&m!=='tour'&&m!=='drive');$('bt').hidden=m==='drive';$('bp').hidden=m==='drive';
+   $('driveui').hidden=m!=='drive';$('use').hidden=m!=='drive'||!coarse;$('use').innerHTML=m==='drive'?'Get out':getIn();$('pad').hidden=!(coarse&&m!=='tour'&&m!=='drive');$('bt').hidden=m==='drive';$('bp').hidden=m==='drive';
    if(m!=='photo'){frozen=null;roll=0;ex=0;R.toneMappingExposure=exp0;zoom=0}
-   lens();hint(m==='walk'?walkHint:m==='drive'?driveHint:'');if(m==='tour')document.exitPointerLock?.()}
+   lens();hint(modeHint());said=$('hint').innerHTML;if(m==='tour'||m==='photo')document.exitPointerLock?.()}
  const go=(p,l)=>{const f=$('fade');f.classList.add('on');setTimeout(()=>{G.look(p,l);sync();base=p.y;vel.set(0,0,0);if(mode!=='walk'){mode='x';set('walk')}open(null);setTimeout(()=>f.classList.remove('on'),120)},calm?0:260)};
  // ---- The Headrow and the car
  let mod=null,dl={dx:0,dy:0};const toast=s=>{$('dl').hidden=!s;$('dlt').textContent=s||''};
@@ -70,7 +76,7 @@ export function startExplore(o){
  const E0=-246,E1=142,N0=-60,N1=236,X=e=>(e-E0)*4,Y=n=>(N1-n)*4,RD=[[11,[-236,160.1],[-191,151.9],[-155,145.7],[-43,125.9],[4,117.9],[57.8,108.6],[114,99.4]],[7,[-33.8,124.3],[-29.4,140],[-20.6,173],[-6,194.8],[6,192],[47,180.8],[74.2,172.4],[117.8,169.2]],[7,[-6,194.8],[2.7,223.5]],[10,[106,62],[114,99.4],[117.8,169.2],[122,205]]];let arrow,dots;
  function buildMap(){const pt=L=>L.map(([e,n])=>X(e)+','+Y(n)).join(' '),line=(L)=>L.filter(p=>p[1]>-61&&p[1]<123),W=line(Wf),EE=line(Ef),box=(M,w,len,k)=>{const q=(d,u)=>{const v=new V(u,0,-d).applyMatrix4(M);return X(v.x)+','+Y(-v.z)};return`<polygon class="arc" points="${q(-1,-w/2)} ${q(-1,w/2)} ${q(len,w/2)} ${q(len,-w/2)}"/>`};
    const at=p=>p.spot?[p.spot.x,-p.spot.z]:p.en,pins=PL.map((p,i)=>`<g class="pin" data-i="${i}" tabindex="0" role="button" aria-label="Go to ${p.name}"><circle cx="${X(at(p)[0])}" cy="${Y(at(p)[1])}" r="25"/><text x="${X(at(p)[0])}" y="${Y(at(p)[1])+9}">${i+1}</text></g>`).join('');
-   $('mapsvg').innerHTML=`<svg viewBox="0 0 ${X(E1)} ${Y(N0)}" aria-label="Map of Briggate, north at the top"><rect width="100%" height="100%" class="blk"/>${RD.map(([w,...p])=>`<polyline class="rd" stroke-width="${w*4}" points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}"/>`).join('')}<text class="rn" x="${X(-150)}" y="${Y(152)}" transform="rotate(10 ${X(-150)} ${Y(152)})">THE HEADROW</text><polygon class="st" points="${pt(W)} ${pt(EE.slice().reverse())}"/>${box(F,AW,ALEN)}${arcs.map(a=>box(a.F,a.w,a.len)).join('')}<polygon class="vq" points="${X(-35.4)},${Y(19)} ${X(-34.4)},${Y(28)} ${X(12)},${Y(28.5)} ${X(12)},${Y(18.5)}"/><g id="mdots"></g><g id="mcar" hidden><rect x="-9" y="-19" width="18" height="38" rx="6"/></g>${pins}<path id="marrow" d="M0-24L15 15L0 7L-15 15Z"/></svg>`;
+   $('mapsvg').innerHTML=`<svg viewBox="0 0 ${X(E1)} ${Y(N0)}" aria-label="Map of Briggate, north at the top"><rect width="100%" height="100%" class="blk"/>${RD.map(([w,...p])=>`<polyline class="rd" stroke-width="${w*4}" points="${p.map(q=>X(q[0])+','+Y(q[1])).join(' ')}"/>`).join('')}<text class="rn" x="${X(-150)}" y="${Y(142.8)}" transform="rotate(10 ${X(-150)} ${Y(142.8)})">THE HEADROW</text><polygon class="st" points="${pt(W)} ${pt(EE.slice().reverse())}"/>${box(F,AW,ALEN)}${arcs.map(a=>box(a.F,a.w,a.len)).join('')}<polygon class="vq" points="${X(-35.4)},${Y(19)} ${X(-34.4)},${Y(28)} ${X(12)},${Y(28.5)} ${X(12)},${Y(18.5)}"/><g id="mdots"></g><g id="mcar" hidden><rect x="-9" y="-19" width="18" height="38" rx="6"/></g>${pins}<path id="marrow" d="M0-24L15 15L0 7L-15 15Z"/></svg>`;
    $('places').innerHTML=PL.map((p,i)=>`<li><button data-i="${i}"><i>${i+1}</i><span>${p.name}</span></button></li>`).join('');
    for(const b of $('map').querySelectorAll('[data-i]')){const f=()=>goP(PL[b.dataset.i]);b.onclick=f;if(b.tagName==='g')b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();f()}}}
    arrow=$('marrow');dots=$('mdots')}
@@ -79,19 +85,24 @@ export function startExplore(o){
  const note=p=>{$('nt').textContent=p.name;$('nx').textContent=p.text;$('note').classList.add('on');noteT=performance.now()+1000*Math.max(8,p.text.length/14);if(!found.has(p.id)){found.add(p.id);mem.set('briggate-found',[...found].join());$('nc').textContent=found.size===PL.length?'You have found every place':`${found.size} of ${PL.length} found`}};
  let here=null;const discover=()=>{let b=null,bd=1e9;for(const p of PL){if(!p.spot)continue;const d=Math.hypot(cam.position.x-p.spot.x,cam.position.z-p.spot.z);if(d<p.r&&d<bd){b=p;bd=d}}if(b!==here){here=b;if(b)note(b);else noteT=Math.min(noteT,performance.now()+2500)}if(noteT&&performance.now()>noteT){noteT=0;$('note').classList.remove('on')}};
  // ---- photo mode
- function photo(v){if(v){if(mode==='tour')set('walk');open(null);zoom=fov0();mode='walk';set('photo');for(const[k,x]of[['pz',zoom],['pr',0],['pe',0]])$(k).value=x;$('pf').checked=false;$('note').classList.remove('on')}else set('walk')}
+ // A share sheet needs a fresh tap, and a slow phone may use that up while the picture is made. Then the finished picture waits behind a button of its own
+ let ready=null;const saveAs=f=>{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)},share=f=>navigator.share({files:[f]}).then(()=>'Shared',e=>e.name==='AbortError'?'Not shared':'');
+ function photo(v){if(v){if(mode==='tour')set('walk');open(null);zoom=fov0();mode='walk';set('photo');for(const[k,x]of[['pz',zoom],['pr',0],['pe',0]])$(k).value=x;$('pf').checked=false;$('note').classList.remove('on')}else set('walk');ready=null;$('pg').hidden=true}
  $('pz').oninput=e=>{zoom=+e.target.value;lens()};$('pr').oninput=e=>roll=e.target.value*Math.PI/180;$('pe').oninput=e=>{ex=+e.target.value;R.toneMappingExposure=exp0*2**ex};$('pf').onchange=e=>frozen=e.target.checked?clock():null;$('pd').onclick=()=>photo(false);
- $('ps').onclick=async()=>{const b=$('ps');b.disabled=true;b.textContent='Developing\u2026';await new Promise(r=>setTimeout(r,40));
-   try{const long=cfg.name==='low'?1600:cfg.name==='medium'?2560:3200,a=innerWidth/innerHeight,w=Math.round(a>1?long:long*a),h=Math.round(w/a),z=cam.fov;size(w,h,1);cam.fov=z;cam.updateProjectionMatrix();G.frame(null,cfg.name==='low'?6:14,0,null,clock());
-     const bl=await new Promise((r,j)=>R.domElement.toBlob(x=>x?r(x):j(Error('the browser could not save the picture')),'image/jpeg',.94)),f=new File([bl],'briggate-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.jpg',{type:'image/jpeg'});G.lastPhoto={w,h,bytes:bl.size};
-     if(coarse&&navigator.canShare?.({files:[f]}))await navigator.share({files:[f]}).catch(()=>{});else{const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),5000)}b.textContent='Saved'}
+ $('ps').onclick=async()=>{const b=$('ps');b.disabled=true;ready=null;$('pg').hidden=true;b.textContent='Developing\u2026';await new Promise(r=>setTimeout(r,40));
+   try{let f;try{const long=cfg.name==='low'?1600:cfg.name==='medium'?2560:3200,a=innerWidth/innerHeight,w=Math.round(a>1?long:long*a),h=Math.round(w/a),z=cam.fov;size(w,h,1);cam.fov=z;cam.updateProjectionMatrix();G.frame(null,cfg.name==='low'?6:14,0,null,clock());if(G.ctx.lost)throw Error('the graphics stopped');
+     const bl=await new Promise((r,j)=>R.domElement.toBlob(x=>x?r(x):j(Error('the browser could not save the picture')),'image/jpeg',.94));f=new File([bl],'briggate-'+new Date().toISOString().slice(0,19).replace(/[:T]/g,'-')+'.jpg',{type:'image/jpeg'});G.lastPhoto={w,h,bytes:bl.size}}finally{fit();lens();gov.reset(gov.scale)}
+     if(coarse&&navigator.canShare?.({files:[f]})){ready=f;const s=await share(f);b.textContent=s||'Picture ready';$('pg').hidden=s==='Shared'}else{saveAs(f);b.textContent='Download started'}}
    catch(e){console.error(e);b.textContent='Could not save'}
-   fit();lens();gov.reset(gov.scale);setTimeout(()=>{b.textContent='Take picture';b.disabled=false},1300)};
+   setTimeout(()=>{b.textContent='Take picture';b.disabled=false},1300)};
+ $('pg').onclick=async()=>{const f=ready,g=$('pg');if(!f)return;g.disabled=true;const s=await share(f);if(!s)saveAs(f);g.textContent=s||'Download started';setTimeout(()=>{g.textContent='Share picture';g.disabled=false;if(s!=='Not shared'&&ready===f){ready=null;g.hidden=true}},1300)};
  // ---- settings
+ // remember this spot for a page that is about to start again; a driver is put on foot where the car was
+ const keep=()=>{const d=mode==='drive'&&hook.drive?.state;ses.set('briggate-at',{p:d?[d.p.x,d.p.y+1.68,d.p.z]:cam.position.toArray(),yaw:d?d.yaw+Math.PI:yaw,pit:d?0:pit,tour:mode==='tour'})};
  const label=()=>{const n=cfg.name[0].toUpperCase()+cfg.name.slice(1);$('qn').textContent=(isAuto?`Automatic is using ${n}. `:'')+`Drawing at ${R.domElement.width} \u00d7 ${R.domElement.height}.`};let isAuto=startAuto;
  for(const r of document.querySelectorAll('[name=q]')){r.checked=r.value===(isAuto?'auto':cfg.name);r.onchange=()=>{choose(r.value);isAuto=r.value==='auto';const want=isAuto?null:r.value;
    // geometry and texture detail are chosen at load, so those changes need a restart at the same spot
-   if(isAuto||TIERS[want].geo!==cfg.geo||TIERS[want].tex>cfg.tex){ses.set('briggate-at',{p:cam.position.toArray(),yaw,pit,tour:mode==='tour'});const u=new URL(location.href);u.searchParams.delete('q');u.searchParams.delete('low');location.replace(u);return}
+   if(isAuto||TIERS[want].geo!==cfg.geo||TIERS[want].tex>cfg.tex){keep();const u=new URL(location.href);u.searchParams.delete('q');u.searchParams.delete('low');location.replace(u);return}
    setTier(want);gov.reset();applyTier();label()}}
  $('sl').value=sens();$('sl').oninput=e=>mem.set('briggate-look',e.target.value);
  const snd=async v=>{const s=await sound.toggle(v);$('sn').checked=s};$('sn').onchange=e=>snd(e.target.checked);
@@ -102,10 +113,13 @@ export function startExplore(o){
  const up=()=>drag=null;el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
  document.addEventListener('pointerlockchange',()=>{lock=document.pointerLockElement===el;$('dot').hidden=!(lock&&mode==='walk');document.body.classList.toggle('locked',lock)});
  el.addEventListener('wheel',e=>{if(mode!=='photo')return;e.preventDefault();zoom=Math.max(18,Math.min(80,zoom+e.deltaY*.02));$('pz').value=zoom;lens()},{passive:false});
- addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/^(input)$/i.test(e.target.tagName)&&e.target.type==='range')return;const k=e.key.toLowerCase();
+ const codeOf=e=>e.code?/^Key[A-Z]$/.test(e.code)?e.code[3].toLowerCase():({Space:' ',BracketLeft:'[',BracketRight:']'})[e.code]||e.code.toLowerCase():e.key.toLowerCase(),letGo=()=>{for(const k in keys)keys[k]=0};
+ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/^(input)$/i.test(e.target.tagName)&&e.target.type==='range')return;const c=codeOf(e),low=e.key.toLowerCase(),k=e.code&&/^[wasd]$/.test(c)?'':/^[hmpe]$/.test(low)?low:/^[hmpe]$/.test(c)?c:low;
+   if(/^[a-z]$/.test(c)&&e.code&&!e.shiftKey&&low.length===1&&(face[c]||c)!==low){face[c]=low;relabel()}
    if(k==='h'){document.body.classList.toggle('clean');return}if(k==='m'){open(panel==='map'?null:'map');return}if(k==='p'&&mode!=='drive'){photo(mode!=='photo');return}if(k==='e'&&!e.repeat){if(mode==='drive')leave();else enter();return}if(k==='escape'){if(panel)open(null);else if(mode==='photo')photo(false);return}
-   if(/^(w|a|s|d|arrow.*| )$/.test(k)&&!panel&&!(k===' '&&/^(button|input)$/i.test(e.target.tagName)&&mode!=='drive')){e.preventDefault();if(mode==='tour')set('walk')}keys[k]=1;keys.shift=e.shiftKey});
- addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;keys.shift=e.shiftKey});addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+   if(/^(w|a|s|d|arrow.*| )$/.test(c)&&!panel&&!(c===' '&&/^(button|input)$/i.test(e.target.tagName)&&mode!=='drive')){e.preventDefault();if(mode==='tour')set('walk')}keys[c]=1;keys.shift=e.shiftKey});
+ // a Mac says nothing of keys that come up while Command is down
+ addEventListener('keyup',e=>{if(e.key==='Meta')letGo();keys[codeOf(e)]=0;keys.shift=e.shiftKey});addEventListener('blur',letGo);
  const pad=$('pad'),nub=$('nub');const mv=e=>{const b=pad.getBoundingClientRect();let x=(e.clientX-b.left)/b.width*2-1,y=(e.clientY-b.top)/b.height*2-1;const l=Math.max(1,Math.hypot(x,y));stick=[x/l,y/l];nub.style.transform=`translate(${stick[0]*34}px,${stick[1]*34}px)`};
  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);mv(e)};pad.onpointermove=e=>{if(stick)mv(e)};pad.onpointerup=pad.onpointercancel=()=>{stick=null;nub.style.transform=''};
  let pb=[];const dz=v=>Math.abs(v)<.14?0:(v-Math.sign(v)*.14)/.86;
@@ -114,20 +128,29 @@ export function startExplore(o){
  let base=cam.position.y,ls=0,wt=20;const clock=()=>frozen??wt;
  // the checkpoints at the ends of the district
  let edgeOn=false;const edge=p=>{const n=-p.z,e=!!hook.city&&(p.x<-226||n<73&&p.x>95||n>211.5&&p.x>-40);if(e!==edgeOn){edgeOn=e;if(e)hint('The streets beyond this checkpoint are not built yet. Turn round here.');else if(/checkpoint/.test($('hint').textContent))hint('')}};
- const back=ses.get('briggate-at');ses.set('briggate-at',null);if(back&&!back.tour){cam.position.fromArray(back.p);yaw=back.yaw;pit=back.pit;cam.rotation.set(pit,yaw,0,"YXZ");base=cam.position.y;mode="x";set("walk")}else set('tour');
+ const back=ses.get('briggate-at');ses.set('briggate-at',null);if(back&&!back.tour){const at=new V().fromArray(back.p),n=-at.z,stand=()=>{const p=nearest(at);if(!p){set('tour');return}cam.position.copy(p);yaw=back.yaw;pit=back.pit;cam.rotation.set(pit,yaw,0,"YXZ");base=p.y;mode="x";set("walk")};
+   // a place on The Headrow exists only once that is loaded: until then the page is still loading
+   if(n>108||at.x>-20&&n>60){set('tour');const w=$('load').classList;w.remove('gone');$('st').textContent='Going back to The Headrow';city().then(()=>stand()).finally(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>w.add('gone'))))}else stand()}else set('tour');
  let last=performance.now(),ct=0,tick=0,driveT=0;
- const loop=now=>{requestAnimationFrame(loop);if(document.hidden){last=now;return}const raw=now-last,dt=Math.min(.05,raw/1000);last=now;if(frozen===null)wt+=dt;const gp=padState(dt);
+ // a tab nobody looks at is silent; phones may keep the sound stopped until the next touch
+ document.addEventListener('visibilitychange',()=>sound.rest(document.hidden));addEventListener('pointerdown',()=>sound.rest(document.hidden));
+ const loop=now=>{requestAnimationFrame(loop);if(document.hidden||G.ctx.lost){last=now;return}const raw=now-last,dt=Math.max(0,Math.min(.25,raw/1000));last=now;if(frozen===null)wt+=dt;const gp=padState(Math.min(.05,dt));
+   // after a long frame the car and the walker catch up in a few steps of 50 ms at most; the rest of the street only needs to know the time. late = what is still to come
+   let late=0;const steps=f=>{const k=Math.max(1,Math.ceil(dt/.05-1e-9));for(let i=1;i<=k;i++){late=dt*(1-i/k);f(dt/k)}};
    if(mode==='tour'){ct=(now-t0)/1000%C.D;C.cine(ct);G.me=null;draw(C.cine.world(ct))}
-   else if(mode==='drive'){const d=hook.drive,t=clock();d.update(t,dt,hook.input({keys:panel?{}:keys,gamepad:gp?.g,touch:d.touch}));d.camera(dt,dl,cam);dl.dx=dl.dy=0;G.me=d.state.p;if(d.state.speed>4&&!$('hint').hidden&&(driveT+=dt)>7)hint('');if(++tick%3===0)d.minimap($('mini'));if(tick%12===0){discover();edge(d.state.p);if(panel==='map')drawMap()}draw(t);if(sound.on&&tick%6===0)sound.update({inside:0,near:0,stride:ls,speed:0})}
-   else{const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-(stick?stick[1]:0)-(gp?gp.m[1]:0),s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(stick?stick[0]:0)+(gp?gp.m[0]:0),v=(keys.shift||gp?.run||stick&&Math.hypot(...stick)>.97?4.6:1.9)*(mode==='photo'?.6:1),w=new V(-Math.sin(yaw)*f+Math.cos(yaw)*s,0,-Math.cos(yaw)*f-Math.sin(yaw)*s);if(w.length()>1)w.normalize();vel.lerp(w.multiplyScalar(v),1-Math.exp(-dt*9));
-     const p=cam.position.clone(),q=p.clone();p.x+=vel.x*dt;p.z+=vel.z*dt;bump(p);if(!zone(p)){const a=q.clone();a.x=p.x;const b=q.clone();b.z=p.z;if(zone(a))p.copy(a);else if(zone(b))p.copy(b);else p.copy(q)}
-     const sp=Math.hypot(p.x-q.x,p.z-q.z)/Math.max(dt,.001),z=zone(p),fl=floorY(p,z);bob+=sp*dt/.74;const nb=calm?0:Math.sin(bob*2*Math.PI)*.011*Math.min(1,sp/1.8);if(Math.floor(bob)!==stride)stride=Math.floor(bob);
+   else if(mode==='drive'){const d=hook.drive,t=clock();const i=hook.input(panel?{}:{keys,gamepad:gp?.g,touch:d.touch});
+     // nobody drives with the map open: the car rolls out under a light foot on the brake (which is the other pedal in reverse)
+     if(panel&&d.state.speed>.5)i[d.state.gear<0?'throttle':'brake']=.22;
+     steps(h=>{d.update(t-late,h,i);d.camera(h,dl,cam);dl.dx=dl.dy=0});G.me=d.state.p;if(d.state.speed>4&&!$('hint').hidden&&(driveT+=dt)>7)hint('');if(++tick%(cfg.name==='low'?6:3)===0)d.minimap($('mini'));if(tick%12===0){discover();edge(d.state.p);if(panel==='map')drawMap()}draw(t);if(sound.on&&tick%6===0)sound.update({inside:0,near:0,stride:ls,speed:0})}
+   else{const f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-(stick?stick[1]:0)-(gp?gp.m[1]:0),s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(stick?stick[0]:0)+(gp?gp.m[0]:0),v=(keys.shift||gp?.run||stick&&Math.hypot(...stick)>.97?4.6:1.9)*(mode==='photo'?.6:1),w=new V(-Math.sin(yaw)*f+Math.cos(yaw)*s,0,-Math.cos(yaw)*f-Math.sin(yaw)*s);if(w.length()>1)w.normalize();w.multiplyScalar(v);
+     const p=cam.position.clone(),q0=p.clone();steps(h=>{vel.lerp(w,1-Math.exp(-h*9));const q=p.clone();p.x+=vel.x*h;p.z+=vel.z*h;bump(p);if(!zone(p)){const a=q.clone();a.x=p.x;const b=q.clone();b.z=p.z;if(zone(a))p.copy(a);else if(zone(b))p.copy(b);else p.copy(zone(q)?q:nearest(q)||q)}});
+     const sp=Math.hypot(p.x-q0.x,p.z-q0.z)/Math.max(dt,.001),z=zone(p),fl=floorY(p,z);bob+=sp*dt/.74;const nb=calm?0:Math.sin(bob*2*Math.PI)*.011*Math.min(1,sp/1.8);if(Math.floor(bob)!==stride)stride=Math.floor(bob);
      walked||=sp>.5;if(walked&&!$('hint').hidden&&bob>9)hint('');base+=(fl+1.68-base)*(1-Math.exp(-dt*10));p.y=base+nb;cam.position.copy(p);cam.rotation.set(pit,yaw,roll,'YXZ');G.me=p;G.at=z;
      if(mode==='walk'&&++tick%12===0){discover();edge(cam.position);const n=-cam.position.z;if(n>66&&!hook.city&&!hook.loading&&!z?.d)city();$('use').hidden=!(hook.drive?.near(cam.position));if(panel==='map')drawMap()}draw(clock());
      if(sound.on&&tick%6===0||sound.on&&stride!==ls){ls=stride;let near=0;for(const a of life.people)if(a.dist<11)near+=1-a.dist/11;sound.update({inside:z?.d?Math.min(1,z.d/5):0,near,stride,speed:sp})}}
    if(mode==='tour'&&panel==='map'&&++tick%12===0)drawMap();
    const r=gov.tick(raw);if(r==='down'&&isAuto&&cfg.name!=='low'){setTier(cfg.name==='high'?'medium':'low');gov.reset(.9);applyTier();label()}else if(r?.scale){fit();lens();label()}};
  addEventListener('resize',()=>{fit();lens();label()});label();
- Object.assign(G,{explore:{go,set,photo,open,places:PL,zone,toCar,enter,leave,city,hook,found,sound,get mode(){return mode},get yaw(){return yaw},turn,label}});
+ Object.assign(G,{explore:{keep,go,set,photo,open,places:PL,zone,toCar,enter,leave,city,hook,found,sound,get mode(){return mode},get yaw(){return yaw},turn,label}});
  requestAnimationFrame(loop);
 }

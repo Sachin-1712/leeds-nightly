@@ -1,9 +1,9 @@
 // dev.html: The Headrow alone, for building and for the light baker. ?only=north,car builds just those parts. OWNER: lead
 import * as T from 'three';
-import {makeMaterials,U,NL} from '../materials.js';import {Signs} from '../tex.js';import {makeGround} from '../wet.js';import {makeSky,makePost} from '../atmos.js';import {cfg,LOW} from '../quality.js';
+import {makeMaterials,U,NL} from '../materials.js';import {Signs} from '../tex.js';import {makeGround} from '../wet.js';import {makeSky,makePost} from '../atmos.js';import {cfg,LOW,TONE} from '../quality.js';
 import {buildCity} from './index.js';import {groundAt,heightAt} from './terrain.js';import {RECT} from './ground.js';
 const Q=new URLSearchParams(location.search),st=s=>document.getElementById('st').textContent=s;
-const R=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});R.toneMapping=T.AgXToneMapping;R.toneMappingExposure=1.6;R.info.autoReset=false;document.getElementById('v').appendChild(R.domElement);
+const R=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});R.toneMapping=TONE.map;R.toneMappingExposure=TONE.exposure;R.info.autoReset=false;document.getElementById('v').appendChild(R.domElement);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.08,700);cam.layers.enable(1);
 const load=(n,srgb,rep)=>new Promise((r,j)=>{const i=new Image();i.onload=()=>{const t=new T.Texture(i);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;if(rep)t.repeat.set(1/rep,1/rep);t.anisotropy=cfg.aniso;t.needsUpdate=true;r(t)};i.onerror=()=>j(Error('missing texture '+n));i.src='assets/tex/'+n});
 (async()=>{

@@ -1,0 +1,5 @@
+// node tools/traffic/probe.mjs <x> <n> <yaw deg from east> [seconds] [every] : park the player somewhere and print what the vehicles near it do
+import {load} from './load.mjs';const m=await load("export * from './src/city/trafficsim.js'");const [,,x,n,y,T=120,E=5]=process.argv.map(Number);
+const START=+process.env.START||100,S=m.makeSim({tier:'high'}),a=y*Math.PI/180,b={x,n,ux:Math.cos(a),un:Math.sin(a),hl:2.28,hw:.93,v:0};
+if(process.env.D)S.debug={};
+for(let i=1;i<=T/m.TICK;i++){S.update(START+i*m.TICK,b);if(i%(E/m.TICK)===0){console.log((i*m.TICK).toFixed(1));for(const v of S.V)if(v.on&&Math.hypot(v.box.x-x,v.box.n-n)<32)console.log('  ',v.i,v.type,v.R.marks[v.look].id,'x',v.box.x.toFixed(1),v.box.n.toFixed(1),'v',v.v.toFixed(1),'lat',v.lat.toFixed(2),'why',v.why,'block',v.block.toFixed(1),v.f?'FREE h'+v.f.h.toFixed(2)+' d'+v.f.d.toFixed(2):'',v.pass?'PASS to '+v.pass.to.toFixed(2)+' q'+(v.f.q-v.pass.till).toFixed(1):'',v.back>0?'BACK':'','held',v.held.toFixed(0),v.jam?'jam':'',v.pl?'pl':'')}}

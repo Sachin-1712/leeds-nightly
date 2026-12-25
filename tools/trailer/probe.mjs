@@ -1,0 +1,5 @@
+// sh tools/turn.sh node tools/trailer/probe.mjs file.js : runs a script in the film page and prints what it returns (for finding places, speeds and moments)
+import {CHROME,ANGLE} from '../chrome.mjs';
+import p from 'puppeteer-core';import fs from 'fs';import {build} from 'esbuild';import {serve} from '../serve.mjs';
+const js=(await build({entryPoints:['tools/trailer/takes.js'],bundle:true,format:'iife',write:false,logLevel:'error'})).outputFiles[0].text,s=await serve(),b=await p.launch({executablePath:CHROME,headless:true,protocolTimeout:300000,args:[ANGLE,'--enable-gpu','--ignore-gpu-blocklist','--force_high_performance_gpu']});
+try{const g=await b.newPage();g.on('pageerror',e=>console.log('PAGEERR',e.stack?.slice(0,600)));g.on('console',m=>m.type()==='log'&&console.log(m.text()));await g.setViewport({width:320,height:180});await g.goto(s.url+'?cap&city');await g.waitForFunction('window.LEEDS?.ready||window.LEEDS_ERR',{timeout:120000});await g.evaluate(()=>LEEDS.size(320,180,1));await g.addScriptTag({content:js});console.log(await g.evaluate(fs.readFileSync(process.argv[2],'utf8')))}finally{await b.close();s.close()}

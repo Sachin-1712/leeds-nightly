@@ -1,0 +1,6 @@
+// node tools/trailer/title.mjs : the title card's two layers (transparent 1920x1080) -> shots/v5t/mask.png (letters only) and shots/v5t/title.png (letters and address)
+import {CHROME} from '../chrome.mjs';
+import p from 'puppeteer-core';
+const b=await p.launch({executablePath:CHROME,headless:true});try{const g=await b.newPage();await g.setViewport({width:1920,height:1080});
+const card=(line,shadow)=>`<body style="margin:0;height:100vh;display:grid;place-content:center;justify-items:center;color:#fff7ea;font-family:'Franklin Gothic Heavy','Arial Black',Impact,sans-serif"><div style="font-size:430px;line-height:.8;letter-spacing:-.012em;transform:scaleY(1.12);${shadow?'text-shadow:0 0 70px #0009,0 6px 30px #0008':''}">LEEDS</div><div style="margin-top:74px;font:600 40px 'Segoe UI',Arial,sans-serif;letter-spacing:.2em;margin-right:-.2em;${shadow?'text-shadow:0 0 24px #000c,0 2px 8px #000c;':''}visibility:${line?'visible':'hidden'}">briggate.vercel.app</div></body>`;
+await g.setContent(card(false,false));await g.screenshot({path:'shots/v5t/mask.png',omitBackground:true});await g.setContent(card(true,true));await g.screenshot({path:'shots/v5t/title.png',omitBackground:true})}finally{await b.close()}

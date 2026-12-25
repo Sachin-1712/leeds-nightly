@@ -1,4 +1,4 @@
-import * as T from 'three'; import {groundY,rnd,rr,pick} from './kit.js'; import {sign} from './tex.js'; import {HDR,SAN} from './parts.js'; import {Wf,Ef,ix} from './street.js';
+import * as T from 'three'; import {groundY,rnd,rr,pick,LOW} from './kit.js'; import {sign} from './tex.js'; import {HDR,SAN} from './parts.js'; import {Wf,Ef,ix} from './street.js';
 // Both the fixtures and LED strings use the same surveyed street frame.
 function posts(each){
   let index=0;
@@ -131,7 +131,7 @@ export function xmas(scene){
     add(new T.Vector3(te+Math.cos(a)*r,ty+1.3+h*8.6,-tn+Math.sin(a)*r),i%8===0?[1,.16,.05]:i%9===0?ice:warm,5,.81+rand()*.4);
   }
   // Round, camera-facing emitters. Keep physical radii on the instances for the bake.
-  const m=new T.MeshBasicMaterial(),I=new T.InstancedMesh(new T.CircleGeometry(.028,7),m,bulbs.length);
+  const m=new T.MeshBasicMaterial(),I=new T.InstancedMesh(new T.CircleGeometry(.028,LOW?4:7),m,bulbs.length);
   const M=new T.Matrix4(),c=new T.Color(),viewport=new T.Vector4();
   bulbs.forEach(({p,c:rgb,I:gain,s},i)=>{
     I.setMatrixAt(i,M.makeScale(s,s,s).setPosition(p));
