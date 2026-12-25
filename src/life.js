@@ -6,7 +6,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {patch,U} from './materials.js';
 import {applySH} from './lightmap.js';
 import {SLOPE} from './kit.js';
-import {cfg} from './quality.js';
+import {cfg,PHONE as ONPHONE,CROWD} from './quality.js';import {picture,settle} from './phone.js';
 import {loadMotion,measure,plant} from './gait.js';
 import {streetDetails,umbrella,winterKit,distantCrowd,outerwear} from './lifeDetails.js';
 
@@ -57,8 +57,8 @@ export async function addLife(ctx){
    return m;
  }
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- const path=f=>url('life/'+f),model=async f=>(await loader.loadAsync(path(f+'.glb'))).scene;
- const image=async(f,size,srgb)=>{const b=await(await fetch(path(f+'.webp'))).blob(),i=await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',...(size?{resizeWidth:size,resizeHeight:size,resizeQuality:'high'}:{})}),t=new T.Texture(i);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,cfg.aniso);t.needsUpdate=true;return t};
+ const path=f=>url('life/'+f),small=f=>url('life-m/'+f),model=async f=>(await loader.loadAsync((ONPHONE&&scans.includes(f)?small:path)(f+'.glb'))).scene;
+ const image=async(f,size,srgb)=>{if(ONPHONE)return picture(small(f+'.webp'),{srgb});const b=await(await fetch(path(f+'.webp'))).blob(),i=await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',...(size?{resizeWidth:size,resizeHeight:size,resizeQuality:'high'}:{})}),t=new T.Texture(i);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,cfg.aniso);t.needsUpdate=true;return t};
  const flatN=new T.DataTexture(new Uint8Array([128,128,40,255]),1,1);flatN.needsUpdate=true;
  const actors={},objects={},ids=ALL.slice(0,cfg.avatars),sz=cfg.tex<1024?cfg.tex:0;
  const cloth=await Promise.all(['coat0','coat1','coat2','knit'].map(f=>image(f,f==='knit'?0:sz)));
@@ -72,7 +72,7 @@ export async function addLife(ctx){
      // surface detail for close-ups is fetched after the page is running
      if(!low)for(const k of['body','head'])A.nrm[k]={value:flatN};
    }),
-   ...scans.map(async id=>{objects[id]=await safe(model(id))})
+   ...scans.map(async id=>{objects[id]=await safe(model(id));if(ONPHONE&&objects[id])settle(objects[id])})
  ]).then(a=>a[0]);
  const clipOf=(A,k)=>A.clips[k]??=plant(motion.clips[k],motion.names,A.S);
  const west=(n,d)=>GP(ix(Wf,n)+d,n,0),east=(n,d)=>GP(ix(Ef,n)-d,n,0);
@@ -129,7 +129,7 @@ export async function addLife(ctx){
  function person(id,point,yaw,clip='idle',rain=0,arc=false,speed=1.248){
    const i=count++,walk=clip==='walk';
    if(typeof id!=='string'||!actors[id])id=ids[(i*7+Math.floor(i/ids.length)*3)%ids.length];
-   const A=actors[id];if(!motion||!A||(low&&!lowCast.has(i)&&i<92))return;
+   const A=actors[id];if(!motion||!A||(low&&!lowCast.has(i)&&i<92)||people.length>=CROWD)return;
    const male=id[0]==='M',scale=(.93+.13*mod(i*.618,1))*(male?1:.985),j3=Math.floor(i/3)%3;
    if(walk)clip=speed>1.4?(male?'mw3':'fw3'):speed<1?(male?'mw4':'fw2'):male?'mw0':['fw0','fw1'][i%2];
    else if(clip==='idle')clip=male?['midle','mwait','idle'][i%3]:['fidle','fwait'][i%2];else if(clip==='look')clip=male?'look':'flook';

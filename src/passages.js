@@ -1,11 +1,11 @@
 // County Arcade (Frank Matcham, 1898-1904) and Queens Arcade (1889): two walkable side arcades.
 // Each has its own frame F: origin at the centre of the entrance floor, -z runs inwards, y up. d = distance in, u = to the right.
-import * as T from 'three';import {arch,band,rnd,rr,pick,groundY,LOW} from './kit.js';import {sign,decal,tile,cv,ct} from './tex.js';
+import * as T from 'three';import {arch,band,rnd,rr,pick,groundY,LOW} from './kit.js';import {LITE} from './quality.js';import {thin} from './phone.js';import {sign,decal,tile,cv,ct} from './tex.js';
 import {shop,win,consoleB,HDR,SER,THIN,SAN} from './parts.js';import {lot} from './street.js';import {LF} from './arcade.js';import {PEND} from './mosaic.js';
 // The street's sign atlas is full, so the arcades letter into their own. Same interface as Signs in tex.js.
-export class ArcadeSigns{constructor(){this.W=4096;this.H=2560;this.k=LOW?.375:.75;this.c=cv(this.W*this.k,this.H*this.k,()=>{});this.g=this.c.getContext('2d');this.g.scale(this.k,this.k);this.x=this.y=4;this.m=new Map()}
+export class ArcadeSigns{constructor(){this.W=4096;this.H=2560;this.k=LITE?.25:LOW?.375:.75;this.c=cv(this.W*this.k,this.H*this.k,()=>{});this.g=this.c.getContext('2d');this.g.scale(this.k,this.k);this.x=this.y=4;this.m=new Map()}
   text(s,font,ls=0){const id=s+font+ls;if(this.m.has(id))return this.m.get(id);const g=this.g;g.font=font;g.letterSpacing=ls+'px';const w=Math.ceil(g.measureText(s).width)+16,h=136;if(this.x+w>this.W-6){this.x=4;this.y+=h+4}if(this.y+h>this.H)console.warn('arcade sign atlas full at '+s);g.fillStyle='#fff';g.textBaseline='middle';g.fillText(s,this.x+8,this.y+h/2);const r={u0:this.x/this.W,u1:(this.x+w)/this.W,v0:1-(this.y+h)/this.H,v1:1-this.y/this.H,a:w/h};this.x+=w+4;this.m.set(id,r);return r}
-  tex(){return ct(this.c,true,false)}}
+  tex(){return thin(ct(this.c,true,false))}}
 const PI=Math.PI,TAU=PI*2,mv=(x,y,z,ry=0)=>new T.Matrix4().makeRotationY(ry).setPosition(x,y,z),RX=a=>new T.Matrix4().makeRotationX(a),RZ=a=>new T.Matrix4().makeRotationZ(a);
 const LEAF=[1-505/512,1-398/512]; // carved leaf row of arch-ornb
 const BUFF='#c9b18e',BUF2='#ad8c62',CREAM='#ddd3b8',GREEN='#1d6b49',GILT='#d9a441',MAH='#3a160c',DARK='#15100d',IRON='#17191b',SLATE='#5d6267',RED='#96432b';

@@ -1,6 +1,6 @@
 // Walking, map, places to find, photo mode, settings and sound. OWNER: lead
 import * as T from 'three';
-import {cfg,choose,set as setTier,auto as startAuto,gpu,start as startTier,TIERS} from './quality.js';
+import {cfg,choose,set as setTier,auto as startAuto,gpu,start as startTier,TIERS,LITE} from './quality.js';
 import {makeAudio} from './audio.js';
 const $=i=>document.getElementById(i),mem={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}},ses={get:k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,JSON.stringify(v))}catch{}}};
 export function startExplore(o){
@@ -99,10 +99,10 @@ export function startExplore(o){
  // ---- settings
  // remember this spot for a page that is about to start again; a driver is put on foot where the car was
  const keep=()=>{const d=mode==='drive'&&hook.drive?.state;ses.set('briggate-at',{p:d?[d.p.x,d.p.y+1.68,d.p.z]:cam.position.toArray(),yaw:d?d.yaw+Math.PI:yaw,pit:d?0:pit,tour:mode==='tour'})};
- const label=()=>{const n=cfg.name[0].toUpperCase()+cfg.name.slice(1);$('qn').textContent=(isAuto?`Automatic is using ${n}. `:'')+`Drawing at ${R.domElement.width} \u00d7 ${R.domElement.height}.`};let isAuto=startAuto;
+ const label=()=>{const n=cfg.name[0].toUpperCase()+cfg.name.slice(1);$('qn').textContent=(LITE?'This is the light version, because the full street did not fit in the memory of this device. Choose a quality to try the full one again. ':isAuto?`Automatic is using ${n}. `:'')+`Drawing at ${R.domElement.width} \u00d7 ${R.domElement.height}.`};let isAuto=startAuto;
  for(const r of document.querySelectorAll('[name=q]')){r.checked=r.value===(isAuto?'auto':cfg.name);r.onchange=()=>{choose(r.value);isAuto=r.value==='auto';const want=isAuto?null:r.value;
    // geometry and texture detail are chosen at load, so those changes need a restart at the same spot
-   if(isAuto||TIERS[want].geo!==cfg.geo||TIERS[want].tex>cfg.tex){keep();const u=new URL(location.href);u.searchParams.delete('q');u.searchParams.delete('low');location.replace(u);return}
+   if(LITE||isAuto||TIERS[want].geo!==cfg.geo||TIERS[want].tex>cfg.tex){keep();const u=new URL(location.href);u.searchParams.delete('q');u.searchParams.delete('low');location.replace(u);return}
    setTier(want);gov.reset();applyTier();label()}}
  $('sl').value=sens();$('sl').oninput=e=>mem.set('briggate-look',e.target.value);
  const snd=async v=>{const s=await sound.toggle(v);$('sn').checked=s};$('sn').onchange=e=>snd(e.target.checked);
@@ -146,7 +146,7 @@ export function startExplore(o){
      const p=cam.position.clone(),q0=p.clone();steps(h=>{vel.lerp(w,1-Math.exp(-h*9));const q=p.clone();p.x+=vel.x*h;p.z+=vel.z*h;bump(p);if(!zone(p)){const a=q.clone();a.x=p.x;const b=q.clone();b.z=p.z;if(zone(a))p.copy(a);else if(zone(b))p.copy(b);else p.copy(zone(q)?q:nearest(q)||q)}});
      const sp=Math.hypot(p.x-q0.x,p.z-q0.z)/Math.max(dt,.001),z=zone(p),fl=floorY(p,z);bob+=sp*dt/.74;const nb=calm?0:Math.sin(bob*2*Math.PI)*.011*Math.min(1,sp/1.8);if(Math.floor(bob)!==stride)stride=Math.floor(bob);
      walked||=sp>.5;if(walked&&!$('hint').hidden&&bob>9)hint('');base+=(fl+1.68-base)*(1-Math.exp(-dt*10));p.y=base+nb;cam.position.copy(p);cam.rotation.set(pit,yaw,roll,'YXZ');G.me=p;G.at=z;
-     if(mode==='walk'&&++tick%12===0){discover();edge(cam.position);const n=-cam.position.z;if(n>66&&!hook.city&&!hook.loading&&!z?.d)city();$('use').hidden=!(hook.drive?.near(cam.position));if(panel==='map')drawMap()}draw(clock());
+     if(mode==='walk'&&++tick%12===0){discover();edge(cam.position);const n=-cam.position.z;if(n>66&&!hook.city&&!hook.loading&&!z?.d){if(!LITE)city();else if(n>104)hint('Open the map to go on to The Headrow.')}$('use').hidden=!(hook.drive?.near(cam.position));if(panel==='map')drawMap()}draw(clock());
      if(sound.on&&tick%6===0||sound.on&&stride!==ls){ls=stride;let near=0;for(const a of life.people)if(a.dist<11)near+=1-a.dist/11;sound.update({inside:z?.d?Math.min(1,z.d/5):0,near,stride,speed:sp})}}
    if(mode==='tour'&&panel==='map'&&++tick%12===0)drawMap();
    const r=gov.tick(raw);if(r==='down'&&isAuto&&cfg.name!=='low'){setTier(cfg.name==='high'?'medium':'low');gov.reset(.9);applyTier();label()}else if(r?.scale){fit();lens();label()}};

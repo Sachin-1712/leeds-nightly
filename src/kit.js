@@ -2,7 +2,7 @@
 // Each vertex also carries `aux`: x,y = texel in the weathering atlas (see Grime), z = edge wear 0..1, w = 1 - stand-in shop light/4.
 import * as T from 'three';
 export const SLOPE=0.0415, N0=62;
-export {LOW} from './quality.js';import {LOW} from './quality.js';
+export {LOW} from './quality.js';import {LOW,PHONE} from './quality.js';import {Tight,Raw,BAKED,paint,thin} from './phone.js';
 export const groundY=n=>SLOPE*(n-N0);
 let seed=7; export const reseed=n=>{seed=n}; export const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 export const rr=(a,b)=>a+(b-a)*rnd(); export const pick=a=>a[Math.floor(rnd()*a.length)];
@@ -23,7 +23,7 @@ export const makeGrime=(W=4096,H=2304)=>({W,H,x:4,y:4,rh:0,R:[],
       // damp rising from the pavement, soot gathering high up
       {const y=Y(R.gnd+1.9);g.globalAlpha=.8;for(let x=0;x<R.L;x+=6)g.drawImage(ch[2],0,0,lw,lh,X(R.u0+x),y,6*R.s,1.9*R.s);g.globalAlpha=1;const l=g.createLinearGradient(0,Y(R.gnd+.9),0,Y(R.gnd));l.addColorStop(0,'rgba(0,0,170,0)');l.addColorStop(1,'rgba(40,60,190,1)');g.fillStyle=l;g.fillRect(R.x,Y(R.gnd+.9),R.w,.9*R.s)}
       g.restore()}
-    const t=new T.CanvasTexture(c);t.colorSpace=T.NoColorSpace;t.anisotropy=LOW?2:8;t.flipY=false;return t}});
+    const t=new T.CanvasTexture(c);t.colorSpace=T.NoColorSpace;t.anisotropy=LOW?2:8;t.flipY=false;for(const k of ch)k.width=k.height=0;return paint(thin(t,true))}});
 export const Grime=makeGrime();
 class Buf{constructor(){this.n=0;this.c=0;this.f={}}need(k){if(this.n+k<=this.c)return;const c=Math.max(3072,this.c*1.6|0,this.n+k);for(const[a,s,A]of[['p',3,Float32Array],['n_',3,Float32Array],['u',2,Float32Array],['k',3,Float32Array],['a',4,Uint16Array]]){const o=this[a],q=new A(c*s);if(o)q.set(o.subarray(0,this.n*s));this[a]=q}this.c=c}}
 // window.PROF={} before load collects thousands of triangles per calling function (tools/arch/prof.mjs)
@@ -35,7 +35,7 @@ export class Kit{
   push(m){this.st.push(this.M.clone());this.M.multiply(m);return this}
   pop(){this.M=this.st.pop();return this}
   at(m,f){this.push(m);f();this.pop()}
-  bat(m){let x=this.b.get(m);if(!x){x=new Buf();this.b.set(m,x)}return x}
+  bat(m){let x=this.b.get(m);if(!x){x=PHONE?new(BAKED.has(m)?Raw:Tight)(m,this.cut):new Buf();this.b.set(m,x)}return x}
   shade(m,n){return this.lit.has(m)?Math.max(.22,.62+.38*n.y+.12*n.z):1}
   // facade(L,H): the current frame is a wall L long; geometry added inside f() is weathered by what sticks out of it
   facade(L,H,f,o={}){const pg=this.gr,v0=o.v0??-1.2,s=o.s||25,R=this.G.region(L+.4,H-v0+.2,s);if(R){R.v0=v0-.1;R.u0=-.2;R.gnd=o.gnd??v0;R.inv=this.M.clone().invert()}this.gr=R;f();this.gr=pg}
@@ -43,9 +43,11 @@ export class Kit{
   lamp(fn,f){const p=this.inl;this.inl=fn;f();this.inl=p}
   ledge(u0,u1,v,out,k=1){const R=this.gr;if(!R||out<.025||u1-u0<.12)return;const a=AQ.set(u0,v,0).applyMatrix4(this.M).applyMatrix4(R.inv),x0=a.x,y0=a.y;a.set(u1,v,0).applyMatrix4(this.M).applyMatrix4(R.inv);if(Math.abs(a.y-y0)>.02||Math.abs(a.x-x0)<.1||a.z<-.6)return;R.led.push([Math.min(x0,a.x),Math.max(x0,a.x),y0,Math.min(.6,out),k])}
   // p world position (Vector3), n world normal
-  _v(x,px,py,pz,nx,ny,nz,u,v,r,g,b,ed){if(PROF&&++pc%3000===0)prof();const i=x.n++,a=i*3,q=i*4;x.p[a]=px;x.p[a+1]=py;x.p[a+2]=pz;x.n_[a]=nx;x.n_[a+1]=ny;x.n_[a+2]=nz;x.u[i*2]=u;x.u[i*2+1]=v;x.k[a]=r;x.k[a+1]=g;x.k[a+2]=b;
+  _v(x,px,py,pz,nx,ny,nz,u,v,r,g,b,ed){if(PROF&&++pc%3000===0)prof();if(PHONE&&x.vert){this._t(x,px,py,pz,nx,ny,nz,u,v,r,g,b,ed);return}const i=x.n++,a=i*3,q=i*4;x.p[a]=px;x.p[a+1]=py;x.p[a+2]=pz;x.n_[a]=nx;x.n_[a+1]=ny;x.n_[a+2]=nz;x.u[i*2]=u;x.u[i*2+1]=v;x.k[a]=r;x.k[a+1]=g;x.k[a+2]=b;
     const R=this.gr;if(R){const e=R.inv.elements,U=e[0]*px+e[4]*py+e[8]*pz+e[12],V=e[1]*px+e[5]*py+e[9]*pz+e[13];x.a[q]=Math.min(R.x+R.w-1,Math.max(R.x+1,R.x+(U-R.u0)*R.s))/this.G.W*65535;x.a[q+1]=Math.min(R.y+R.h-1,Math.max(R.y+1,R.y+R.h-(V-R.v0)*R.s))/this.G.H*65535}else x.a[q]=x.a[q+1]=0;
     x.a[q+2]=ed*65535;x.a[q+3]=65535-(this.inl?Math.min(1,Math.max(0,this.inl(px,py,pz,nx,ny,nz)/4))*65535:0)}
+  _t(x,px,py,pz,nx,ny,nz,u,v,r,g,b,ed){let a=0;const R=this.gr;if(R&&(!x.L||x.L.a)){const e=R.inv.elements,U=e[0]*px+e[4]*py+e[8]*pz+e[12],V=e[1]*px+e[5]*py+e[9]*pz+e[13];a=(Math.min(R.x+R.w-1,Math.max(R.x+1,R.x+(U-R.u0)*R.s))/this.G.W*65535&65535)|(Math.min(R.y+R.h-1,Math.max(R.y+1,R.y+R.h-(V-R.v0)*R.s))/this.G.H*65535&65535)<<16}
+    x.vert(px,py,pz,nx,ny,nz,u,v,r,g,b,a,(ed*65535&65535)|0xffff0000)}
   quad(m,a,b,c,d,uv,cl='#fff',ed=this.edge){ // counter-clockwise corners
     const V=[TA[0].set(...a),TA[1].set(...b),TA[2].set(...c),TA[3].set(...d)];E0.subVectors(V[2],V[0]);E1.subVectors(V[3],V[1]);NN.crossVectors(E0,E1);if(NN.lengthSq()<1e-12)return;NN.normalize();
     const x=this.bat(m),s=this.shade(m,NN),k=col(cl);NN.transformDirection(this.M);for(const p of V)p.applyMatrix4(this.M);x.need(6);
@@ -107,7 +109,8 @@ export class Kit{
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('color',new T.Float32BufferAttribute(K,3));g.setIndex(I);g.computeVertexNormals();
     if(close){const N=g.attributes.normal;for(let j=0;j<R;j++){const a=j*w,b=a+n,x=N.getX(a)+N.getX(b),y=N.getY(a)+N.getY(b),z=N.getZ(a)+N.getZ(b),l=Math.hypot(x,y,z)||1;N.setXYZ(a,x/l,y/l,z/l);N.setXYZ(b,x/l,y/l,z/l)}}this.add(g,m,c);
     if(caps)for(const e of[0,R-1]){const r=rings[e],o=[0,1,2].map(k=>r.reduce((s,p)=>s+p[k],0)/n);for(let i=0;i<n;i++){const a=r[i],b=r[(i+1)%n];e?this.tri(m,o,a,b,[[0,0],[1,0],[1,1]],c):this.tri(m,o,b,a,[[0,0],[1,0],[1,1]],c)}}}
-  build(mats,scene){const o=[];for(const[k,x]of this.b){if(!x.n)continue;const g=new T.BufferGeometry(),A=(a,s)=>x[a].slice(0,x.n*s);g.setAttribute('position',new T.BufferAttribute(A('p',3),3));g.setAttribute('normal',new T.BufferAttribute(A('n_',3),3));g.setAttribute('uv',new T.BufferAttribute(A('u',2),2));g.setAttribute('color',new T.BufferAttribute(A('k',3),3));g.setAttribute('aux',new T.BufferAttribute(A('a',4),4,true));
+  seal(){if(PHONE)for(const x of this.b.values())x.seal?.()}
+  build(mats,scene){const o=[];for(const[k,x]of this.b){if(!x.n)continue;if(x.meshes){const m=mats[k];if(!m)throw Error('no material '+k);for(const me of x.meshes(m)){if(m.userData.order)me.renderOrder=m.userData.order;scene.add(me);o.push(me)}this.b.set(k,{n:0});continue}const g=new T.BufferGeometry(),A=(a,s)=>x[a].slice(0,x.n*s);g.setAttribute('position',new T.BufferAttribute(A('p',3),3));g.setAttribute('normal',new T.BufferAttribute(A('n_',3),3));g.setAttribute('uv',new T.BufferAttribute(A('u',2),2));g.setAttribute('color',new T.BufferAttribute(A('k',3),3));g.setAttribute('aux',new T.BufferAttribute(A('a',4),4,true));
     let bad=0,zn=0;const N=g.attributes.normal.array;for(let i=0;i<N.length;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2]);if(!(l>.5)){zn++;N[i]=N[i+2]=0;N[i+1]=1}}for(const q of[x.p,x.k])for(let i=0;i<x.n*3;i++)if(!Number.isFinite(q[i])){bad++;q[i]=0}if(bad||zn>300)console.warn('geom',k,'bad',bad,'zero normals',zn);const m=mats[k];if(!m)throw Error('no material '+k);const me=new T.Mesh(g,m);me.name=k;if(m.userData.order)me.renderOrder=m.userData.order;scene.add(me);o.push(me)}this.b.clear();return o}
 }
 export const metric=g=>{const P=g.attributes.position,U=g.attributes.uv;let r=0;for(let i=0;i<P.count;i++)r=Math.max(r,Math.hypot(P.getX(i),P.getZ(i)));for(let i=0;i<P.count;i++)U.setXY(i,U.getX(i)*6.2832*r,P.getY(i));return g};
@@ -131,7 +134,7 @@ export function frame(A,B,y,side){ // facade frame from two street-front points 
 
 // Cuts large merged meshes into stretches of street, so that what is behind you costs nothing. Glowing meshes stay whole:
 // the light baker recognises lamps by their closed shape.
-export function stretch(meshes,cuts=[-12,22,58]){const out=[];for(const m of meshes){const g=m.geometry,P=g.attributes.position,n=P.count;if(g.index||n<9000||m.material.isMeshBasicMaterial){out.push(m);continue}
+export function stretch(meshes,cuts=[-12,22,58]){const out=[];for(const m of meshes){const g=m.geometry,P=g.attributes.position,n=P.count;if(g.index||PHONE||n<9000||m.material.isMeshBasicMaterial){out.push(m);continue}
   const by=typeof cuts==='function'?cuts:null,B=by?[]:Array.from({length:cuts.length+1},()=>[]);for(let i=0;i<n;i+=3){if(by){const k=by((P.getX(i)+P.getX(i+1)+P.getX(i+2))/3,-(P.getZ(i)+P.getZ(i+1)+P.getZ(i+2))/3);(B[k]||=[]).push(i);continue}const c=-(P.getZ(i)+P.getZ(i+1)+P.getZ(i+2))/3;let k=0;while(k<cuts.length&&c>cuts[k])k++;B[k].push(i)}
   B.forEach((L,k)=>{if(!L.length)return;const h=new T.BufferGeometry();for(const[a,v]of Object.entries(g.attributes)){const s=v.itemSize,A=new v.array.constructor(L.length*3*s);let o=0;for(const i of L){A.set(v.array.subarray(i*s,(i+3)*s),o);o+=3*s}h.setAttribute(a,new T.BufferAttribute(A,s,v.normalized))}
     const q=new T.Mesh(h,m.material);q.name=m.name;q.renderOrder=m.renderOrder;q.matrixAutoUpdate=m.matrixAutoUpdate;q.matrix.copy(m.matrix);Object.assign(q.userData,m.userData);m.parent.add(q);out.push(q)});m.parent.remove(m);g.dispose()}return out}

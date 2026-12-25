@@ -16,10 +16,24 @@ export function guess(n,mobile=coarse,cores=globalThis.navigator?.hardwareConcur
  return cores>=8?'medium':'low'}
 const asked=Q.has('low')?'low':TIERS[Q.get('q')]?Q.get('q'):Q.has('cap')?'high':null,saved=asked||(TIERS[store.get('briggate-q')]?store.get('briggate-q'):null);
 export const gpu=saved&&Q.has('cap')?'':gpuName();
+// Phones and tablets: the page has to live within a small share of the device's memory, whatever quality is chosen, so shapes and textures stay at their
+// smallest (phone.js) and the higher settings only draw more pixels
+if(coarse)for(const k of['medium','high'])TIERS[k]={...TIERS.low,area:k==='high'?2.6e6:1.7e6,ratio:k==='high'?2:1.6,taps:5,refl:512,detail:50,mfar:70,skin:28,aniso:4};
 export const auto=!saved,start=saved||guess(gpu);
 export const cfg={...TIERS[start],name:start,auto};
 export const LOW=!cfg.geo;
-export const choose=v=>store.set('briggate-q',v==='auto'?null:v);
+export const PHONE=LOW&&(coarse||(globalThis.navigator?.deviceMemory||8)<=4)&&!Q.has('pc');
+// Did the system close the page last time, while it was still loading? Nothing tells a page so, therefore: a mark set on starting, taken away after ten good
+// seconds, on leaving and while in the background. If it is still there now, start in the light mode, which opens on anything. Choosing a quality ends it
+const BOOT='briggate-boot',WEAK='briggate-lite';let busy=0;const flag=on=>store.set(BOOT,on?'1':null);
+if(PHONE&&store.get(BOOT))store.set(WEAK,'1');
+export const LITE=PHONE&&(Q.has('lite')||!!store.get(WEAK));
+export const risky=()=>{if(PHONE){busy++;flag(true)}},safe=(after=10000)=>{if(PHONE)setTimeout(()=>{busy=Math.max(0,busy-1);flag(busy>0&&!document.hidden)},after)};
+if(PHONE){risky();addEventListener('pagehide',()=>flag(false));document.addEventListener('visibilitychange',()=>flag(busy>0&&!document.hidden))}
+export const faint=()=>{if(PHONE)store.set(WEAK,'1')};
+if(PHONE){for(const t of[...Object.values(TIERS),cfg])Object.assign(t,{tex:256,avatars:LITE?4:8,refl:LITE?256:t.refl});document.body?.classList.add('phone')}
+export const CROWD=LITE?12:1e9;
+export const choose=v=>{store.set('briggate-q',v==='auto'?null:v);store.set('briggate-lite',null)};
 export const set=n=>{const g=cfg.geo,t=cfg.tex,a=cfg.avatars;Object.assign(cfg,TIERS[n],{name:n,geo:g,tex:t,avatars:a})};
 // pixel ratio for a window: never more than the tier's pixel budget, scaled by the governor
 export const ratio=(w,h,s=1)=>Math.max(.45,Math.min(devicePixelRatio||1,cfg.ratio,Math.sqrt(cfg.area/(w*h)))*s);

@@ -1,13 +1,13 @@
 // Moving traffic of The Headrow: draws what trafficsim.js decides. Every vehicle type is one instanced mesh for bodywork and one
 // for glass, in two levels of detail; wheels, doors and lamps move in the shader. OWNER: traffic
-import * as T from 'three';
+import * as T from 'three';import {PHONE} from '../quality.js';import {paint} from '../phone.js';
 import {makeSim,TYPES,BUSROUTES,fleet,signal,ped,pedLeft,JUNCTIONS} from './trafficsim.js';import {heightAt,KERB} from './terrain.js';import {LAMPS,HEADS} from './streetplan.js';
 export {signal,ped,pedLeft,nextPed,JUNCTIONS} from './trafficsim.js';
 const V3=T.Vector3,A=2048,mod=(a,b)=>((a%b)+b)%b,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const hash=(a,b=0)=>{let h=Math.imul(a+11,374761393)+Math.imul(b+7,668265263)|0;h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
 // ---- one drawn sheet: destination blinds, number plates, adverts (all invented), taxi signs, lettering
 const PLATES=Array.from({length:16},(_,i)=>'Y'+'JKADEGHLMNP'[i%11]+['21','70','19','23','72','68','22','24'][i*3%8]+' '+'QIBQIDQIKQIPQIW'.slice(i%5*3,i%5*3+2)+'ABDFGHJKLMNPRSTV'[i]); // I and Q together are never issued
-export function drawAtlas(){const c=document.createElement('canvas');c.width=c.height=A;const g=c.getContext('2d'),tx=(s,x,y,f,k,al='center',w)=>{g.font=f;g.fillStyle=k;g.textAlign=al;g.textBaseline='middle';g.fillText(s,x,y,w)};
+export function drawAtlas(){const c=document.createElement('canvas');c.width=c.height=PHONE?A/2:A;const g=c.getContext('2d');if(PHONE)g.scale(.5,.5);const tx=(s,x,y,f,k,al='center',w)=>{g.font=f;g.fillStyle=k;g.textAlign=al;g.textBaseline='middle';g.fillText(s,x,y,w)};
  // blinds: LED matrix
  for(let i=0;i<8;i++){const y=i*112,[n,d]=BUSROUTES[i];g.fillStyle='#050505';g.fillRect(0,y,640,112);tx(n,16,y+60,'700 92px Arial,sans-serif','#ffd89a','left');const w=(g.measureText(n).width|0)+44;tx(d,w+(496-w)/2,y+60,'700 62px "Arial Narrow",Arial,sans-serif','#ffd89a','center',488-w);tx(n,576,y+60,'700 78px Arial,sans-serif','#ffd89a','center',112)}
  g.fillStyle='rgba(0,0,0,.55)';for(let x=0;x<640;x+=4)g.fillRect(x,0,1.3,896);for(let y=0;y<896;y+=4)g.fillRect(0,y,640,1.3);
@@ -24,7 +24,7 @@ export function drawAtlas(){const c=document.createElement('canvas');c.width=c.h
  g.fillStyle='#0f7d72';g.fillRect(1472,1072,256,256);g.fillStyle='#d9efe9';g.fillRect(1472,1284,256,14);tx('ding',1600,1190,'900 92px "Trebuchet MS",Arial','#eafff8');
  // green man, red man, digits and bus-stop flag for the signals
  const man=(x,y,k,walk)=>{g.fillStyle='#020303';g.fillRect(x,y,128,128);g.save();g.translate(x+64,y+64);g.strokeStyle=g.fillStyle=k;g.lineCap='round';g.beginPath();g.arc(0,-41,11,0,7);g.fill();g.lineWidth=19;g.beginPath();g.moveTo(0,-20);g.lineTo(0,8);g.stroke();g.lineWidth=11;const L=walk?[[0,-20,-24,2],[0,-20,24,-4],[0,8,-20,46],[0,8,20,44]]:[[-11,-22,-15,10],[11,-22,15,10],[-5,8,-6,48],[5,8,6,48]];for(const l of L){g.beginPath();g.moveTo(l[0],l[1]);g.lineTo(l[2],l[3]);g.stroke()}g.restore();g.fillStyle='rgba(0,0,0,.5)';for(let i=0;i<128;i+=5){g.fillRect(x+i,y,1.6,128);g.fillRect(x,y+i,128,1.6)}};man(0,1472,'#ff2a1a',0);man(128,1472,'#2dffa0',1);for(let i=0;i<10;i++){g.fillStyle='#020303';g.fillRect(256+i*128,1472,128,128);tx(String(i),256+i*128+64,1540,'700 104px Arial','#ffb52e')}g.fillStyle='#020303';g.fillRect(1536,1472,128,128);
- const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return paint(t)}
 // ---- colours. sRGB
 const CAR=['#e4e5e3','#0c0d10','#3a3e44','#8d9297','#1a2c52','#7d1218','#54585c','#17283a','#c9cbc9','#26382f'],BUS=[['#38186f','#4c2aa0','#d8457f'],['#0f6a3a','#25964c','#d9c53a'],['#38186f','#5a34b4','#e08a2a'],['#0d5f52','#17907a','#f0e6c8']];
 export function paintOf(c){const h=hash(c.id,c.trip+3);if(c.type==='decker'||c.type==='single')return BUS[(c.id+(c.type==='single'?1:0))%4];if(c.type==='cab')return['#e6e6e2','#0a0b0d','#0a0b0d'];if(c.type==='van')return h<.6?['#dcdcd8','#dcdcd8','#dcdcd8']:h<.8?['#8d9297','#8d9297','#8d9297']:['#1a2c52','#1a2c52','#1a2c52'];if(c.type==='bike')return['#0f7d72','#c9d61e','#101114'];const k=CAR[Math.floor(h*CAR.length)];return[k,k,k]}

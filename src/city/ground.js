@@ -1,6 +1,6 @@
 // Tarmac, pavements, kerbs and road paint of The Headrow, all from the kerb line in terrain.js. OWNER: lead
 import * as T from 'three';
-import {heightAt,groundAt,kerb,toRoad,ROADS,SEAM,KERB,SIGNALS,PATHS,along,offset} from './terrain.js';
+import {paint as painted} from '../phone.js';import {heightAt,groundAt,kerb,toRoad,ROADS,SEAM,KERB,SIGNALS,PATHS,along,offset} from './terrain.js';
 import {U,CAPS} from '../materials.js';import {PEOPLE} from '../wet.js';import {SSR_GLSL} from '../ssr.js';import {WET} from './wetness.js';import {bakeHook,inSet} from '../lightmap.js';import {cfg} from '../quality.js';
 export const RECT={x0:-264,x1:152,n0:62,n1:242};
 export const mine=(x,n)=>n>SEAM-.01||x<-46.49||x>-26.01&&(n>108||x>-14); // Briggate's paving covers the rest
@@ -59,7 +59,7 @@ export function paint(lines){
 const atlas=()=>{const c=document.createElement('canvas');c.width=c.height=1024;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(900,0,124,124);const t=(s,x,y,w,h)=>{g.save();g.translate(x+w/2,y+h/2);g.font='700 100px Arial,Helvetica,sans-serif';g.textAlign='center';g.textBaseline='middle';g.scale(w*.94/g.measureText(s).width,h*.94/76);g.fillText(s,0,4);g.restore()};
   // v runs up: v .5-1 = top half of the canvas
   t('BUS',8,24,496,220);t('STOP',8,268,496,220);t('SLOW',520,268,496,230);g.save();g.translate(640,0);g.beginPath();g.moveTo(-14,250);g.lineTo(-14,110);g.lineTo(-52,110);g.lineTo(0,8);g.lineTo(52,110);g.lineTo(14,110);g.lineTo(14,250);g.fill();g.restore();
-  g.clearRect(890,0,134,140);g.fillRect(920,960,104,64);const x=new T.CanvasTexture(c);x.colorSpace=T.NoColorSpace;x.anisotropy=8;return x};
+  g.clearRect(890,0,134,140);g.fillRect(920,960,104,64);const x=new T.CanvasTexture(c);x.colorSpace=T.NoColorSpace;x.anisotropy=8;return painted(x)};
 // ---- material: one program for road (0), pavement (1), kerb (2) and paint (3) ----------------------------------------
 export function groundMaterial(G0,kind){
   const m=new T.MeshStandardMaterial({color:0xffffff,roughness:.95,...(kind===3?{polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}:{})}),q={KIND:kind};inSet(m,'city');m.defines=q;const mask=kind===3?atlas():null;

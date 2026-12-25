@@ -30,7 +30,9 @@ nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;fon
 @media(max-width:640px){#mini{width:112px;height:112px;left:max(12px,env(safe-area-inset-left,0px));top:max(12px,env(safe-area-inset-top,0px));bottom:auto}[data-mode=drive] #ui{inset:132px 12px auto 12px;padding:0;justify-content:flex-start;text-align:left}[data-mode=drive] #note{top:132px}[data-mode=drive]:has(#note.on) #ui{opacity:0}#mg{grid-template-columns:1fr!important}}
 @media(max-height:560px) and (pointer:coarse){#mini{width:104px;height:104px;top:12px;bottom:auto}[data-mode=drive] #ui{inset:12px calc(180px + env(safe-area-inset-right,0px)) auto calc(136px + env(safe-area-inset-left,0px));padding:0}[data-mode=drive] #note{left:calc(136px + env(safe-area-inset-left,0px))}[data-mode=drive]:has(#note.on) #ui{opacity:0}}
 @media(max-height:560px){.pn{max-height:calc(100% - 36px)}#pad{bottom:110px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* phones: long pieces of work stop the page, but not a glint that only the compositor moves */
+.phone #tr{overflow:hidden;position:relative}.phone #tr::after{content:"";position:absolute;inset:0;width:45%;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:glint 1.5s linear infinite}@keyframes glint{from{transform:translateX(-110%)}to{transform:translateX(330%)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.phone #tr::after{animation:none}}
 </style>
 <div id="v"></div><div id="dot" hidden></div>
 <div id="note" role="status"><h2 id="nt"></h2><p id="nx"></p><p id="nc"></p></div>

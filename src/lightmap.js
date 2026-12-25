@@ -16,7 +16,7 @@
 //     Without a bake sh() returns a plausible constant dusk, so callers need no special case.
 // light.baked is true when a bake is in use. Baked light has no moving shadows: add your own blob/contact shadow.
 // -----------------------------------------------------------------------------------------------------------------
-import * as T from 'three';import {beamGLSL,beamUniforms} from './city/beam.js';
+import * as T from 'three';import {beamGLSL,beamUniforms} from './city/beam.js';import {PHONE,LITE} from './quality.js';
 // light-probe volumes: 0 the street, then one per arcade. Unused ones are parked far away.
 const NVOL=4,FAR=1e6,times=f=>Array.from({length:NVOL},f);
 const V3=()=>new T.Vector3(),uni=()=>({bkMap:{value:null},bkSH:{value:null},bkLog:{value:new T.Vector2(1,1)},bkPx:{value:1/4096},
@@ -96,25 +96,27 @@ function attach(m,e,D,H){const g=m.geometry,P=g.attributes.position,n=P.count,uv
     else for(let j=t;j<t+3;j++){const r=rd(),q=r?next-r:next++;const c=q*3;lv[j*4]=C[c];lv[j*4+1]=C[c+1];lv[j*4+2]=C[c+2];lv[j*4+3]=128}}
   if(next!==nV)throw Error('light stream mismatch in '+m.name);
   g.setAttribute('aLM',new T.BufferAttribute(uv,2,true));g.setAttribute('aLV',new T.BufferAttribute(lv,4,true))}
-export async function applyBake(ctx){const B=SETS[ctx.set||'street'],UB=B.U,dir=(ctx.dir||'bake')+'/',none={baked:false,sh:flat},{R,meshes,ground,url}=ctx,Q=new URLSearchParams(location.search);if(Q.has('nobake'))return none;
+export async function applyBake(ctx){const B=SETS[ctx.set||'street'],UB=B.U,dir=(ctx.dir||'bake')+(PHONE?'-m/':'/'),none={baked:false,sh:flat},{R,meshes,ground,url}=ctx,Q=new URLSearchParams(location.search);if(Q.has('nobake'))return none;
   let J;try{const r=await fetch(url(dir+'bake.json'));if(!r.ok)return none;J=await r.json()}catch{return none}
   const low=Q.has('low')||matchMedia('(pointer:coarse)').matches,get=async f=>{const r=await fetch(url(dir+f+'?'+J.id));if(!r.ok)throw Error('missing '+dir+f);return r};
   try{
     // which meshes still match the bake?
     const pool=[...J.meshes],ok=[],stale=[];let vs=0,vt=0;
-    for(const m of meshes){if(!m.material?.isMeshStandardMaterial||m.isInstancedMesh)continue;m.updateMatrixWorld();if(m.geometry.index)m.geometry=m.geometry.toNonIndexed();const f=fingerprint(m.geometry),i=pool.findIndex(e=>e.name===m.name&&e.zone===(m.userData.zone||'')&&same(e.f,f));vt+=f[0];if(i<0){stale.push((m.userData.zone||'')+'/'+m.name);vs+=f[0]}else ok.push([m,pool.splice(i,1)[0]])}
-    if(!ok.length){console.warn('Baked light is for different geometry: using unbaked light. Run node bake/bake.mjs');return none}
-    if(stale.length)console.warn('Baked light is out of date ('+Math.round(100*vs/vt)+'% of vertices use coarse probes; run node bake/bake.mjs):',stale.join(' '));
-    const[D,sh,...im]=await Promise.all([get('mesh.bin').then(inflate),get('probes.bin').then(inflate),...J.pages.map(p=>get(p).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',...(low?{resizeWidth:J.size/2,resizeHeight:J.size/2}:{})})))]);
+    for(const m of meshes){if(!m.material?.isMeshStandardMaterial||m.isInstancedMesh||PHONE&&m.geometry.index)continue;m.updateMatrixWorld();if(m.geometry.index)m.geometry=m.geometry.toNonIndexed();const f=fingerprint(m.geometry),i=pool.findIndex(e=>e.name===m.name&&e.zone===(m.userData.zone||'')&&same(e.f,f));vt+=f[0];if(i<0){stale.push((m.userData.zone||'')+'/'+m.name);vs+=f[0]}else ok.push([m,pool.splice(i,1)[0]])}
+    if(PHONE&&Q.has('match'))(window.MATCH??={})[ctx.dir||'bake']=ok.map(([,e])=>J.meshes.indexOf(e));if(!ok.length&&!PHONE){console.warn('Baked light is for different geometry: using unbaked light. Run node bake/bake.mjs');return none}
+    if(stale.length&&!PHONE)console.warn('Baked light is out of date ('+Math.round(100*vs/vt)+'% of vertices use coarse probes; run node bake/bake.mjs):',stale.join(' '));
+    const[D,sh,...im]=await Promise.all([get('mesh.bin').then(inflate),get('probes.bin').then(inflate),...(PHONE?[]:J.pages).map(p=>get(p).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',...(low?{resizeWidth:J.size/2,resizeHeight:J.size/2}:{})})))]);
     // chart table: byte planes of int32 values -> origin xyz, u axis, v axis (texels per metre), atlas x y, size
     const n=J.charts,F=J.chartFields,q=new Int32Array(n*F),qb=new Uint8Array(q.buffer),at=J.chartOff;for(let i=0;i<n*F;i++)for(let b=0;b<4;b++)qb[i*4+b]=D[at+b*n*F+i];
     const K=new Float32Array(n*13),layer=new Uint8Array(n),col=(f,i)=>q[f*n+i];let ox=0,oy=0,oz=0;
     for(let i=0;i<n;i++){ox+=col(0,i);oy+=col(1,i);oz+=col(2,i);const nx=col(12,i),ny=col(13,i),su=nx/(col(9,i)/1e4)/32767,sv=ny/(col(10,i)/1e4)/32767,c=i*13;K[c]=ox/1e3;K[c+1]=oy/1e3;K[c+2]=oz/1e3;for(let j=0;j<3;j++){K[c+3+j]=col(3+j,i)*su;K[c+6+j]=col(6+j,i)*sv}K[c+9]=col(14,i);K[c+10]=col(15,i);K[c+11]=nx;K[c+12]=ny;layer[i]=col(11,i)}
     for(const[m,e]of ok)attach(m,e,D,{charts:K,layer,size:J.size});
-    const S=low?J.size/2:J.size,arr=new T.DataArrayTexture(null,S,S,im.length);arr.format=T.RGBAFormat;arr.type=T.UnsignedByteType;arr.minFilter=arr.magFilter=T.LinearFilter;arr.generateMipmaps=false;arr.source.dataReady=false;arr.needsUpdate=true;
-    im.forEach((b,i)=>{const t=new T.Texture(b);R.copyTextureToTexture(t,arr,null,new T.Vector3(0,0,i));t.dispose();b.close()});
+    // phones: smaller files, one page in memory at a time
+    const page=async p=>{const b=await(await get(p)).blob(),o={colorSpaceConversion:'none',premultiplyAlpha:'none'};if(LITE)Object.assign(o,{resizeWidth:1024,resizeHeight:1024});return createImageBitmap(b,o).catch(()=>createImageBitmap(b))},first=PHONE&&await page(J.pages[0]);
+    const S=first?first.width:low?J.size/2:J.size,arr=new T.DataArrayTexture(null,S,S,PHONE?J.pages.length:im.length);arr.format=T.RGBAFormat;arr.type=T.UnsignedByteType;arr.minFilter=arr.magFilter=T.LinearFilter;arr.generateMipmaps=false;arr.source.dataReady=false;arr.needsUpdate=true;
+    const lay=(b,i)=>{const t=new T.Texture(b);R.copyTextureToTexture(t,arr,null,new T.Vector3(0,0,i));t.dispose();b.close()};if(first){lay(first,0);for(let i=1;i<J.pages.length;i++)lay(await page(J.pages[i]),i)}else im.forEach(lay);
     const[sx,sy,sz]=J.sh.size,hf=new Uint16Array(sx*sy*sz*4),L=hf.length;for(let i=0;i<L;i++)hf[i]=sh[i]|sh[L+i]<<8;
-    const vol=new T.Data3DTexture(hf,sx,sy,sz);vol.format=T.RGBAFormat;vol.type=T.HalfFloatType;vol.minFilter=vol.magFilter=T.LinearFilter;vol.needsUpdate=true;
+    const vol=new T.Data3DTexture(hf,sx,sy,sz);vol.format=T.RGBAFormat;vol.type=T.HalfFloatType;vol.minFilter=vol.magFilter=T.LinearFilter;vol.needsUpdate=true;if(PHONE)vol.onUpdate=()=>{vol.image={width:sx,height:sy,depth:sz,data:null}};
     UB.bkMap.value=arr;UB.bkSH.value=vol;UB.bkLog.value.set(J.log[0],J.log[1]);UB.bkPx.value=1/J.size;UB.bkS.value.set(1/sx,1/sy,1/sz);
     J.sh.vol.slice(0,NVOL).forEach((v,i)=>{UB.bkO.value[i].fromArray(v.o);UB.bkX.value[i].fromArray(v.x);UB.bkY.value[i].fromArray(v.y);UB.bkZ.value[i].fromArray(v.z);UB.bkN.value[i].set(...v.n,v.base)});
     J.ground.forEach((g,i)=>{UB.bkGu.value[i].fromArray(g.u);UB.bkGv.value[i].fromArray(g.v);UB.bkGr.value[i].fromArray(g.rect);UB.bkGl.value.setComponent(i,g.layer)});UB.bkRef.value.fill(J.ref[1]??1).set(J.ref.slice(0,NVOL));

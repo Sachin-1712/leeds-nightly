@@ -1,10 +1,10 @@
 // Procedural floor, marble and mosaic textures for the two side arcades. Everything is drawn here; no photographs.
-import * as T from 'three';import {LOW} from './kit.js';
+import * as T from 'three';import {LOW} from './kit.js';import {paint} from './phone.js';import {PHONE} from './quality.js';
 const PI=Math.PI,TAU=PI*2;
 const rng=s=>()=>(s=s*16807%2147483647)/2147483647;
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const hex=c=>{const n=parseInt(c.slice(1),16);return[n>>16,n>>8&255,n&255]};
-const tex=(c,rep=1,srgb=true)=>{const t=new T.CanvasTexture(c);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1/rep,1/rep);t.anisotropy=LOW?2:8;return t};
+const tex=(c,rep=1,srgb=true)=>{const t=new T.CanvasTexture(c);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1/rep,1/rep);t.anisotropy=LOW?2:8;return paint(t)};
 const pixels=(w,h,f)=>{const c=canvas(w,h),g=c.getContext('2d'),d=g.createImageData(w,h),o=[0,0,0];for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i+=4){f(x,y,o);d.data[i]=o[0];d.data[i+1]=o[1];d.data[i+2]=o[2];d.data[i+3]=255}g.putImageData(d,0,0);return c};
 // value noise that repeats every `p` cells
 function noise(p,seed){const r=rng(seed),g=Float32Array.from({length:p*p},r);return(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const m=k=>((k%p)+p)%p,a=m(i),b=m(i+1),c=m(j)*p,d=m(j+1)*p;return(g[c+a]*(1-u)+g[c+b]*u)*(1-v)+(g[d+a]*(1-u)+g[d+b]*u)*v}}
@@ -49,7 +49,7 @@ export function roundel(){const N=LOW?512:1024,R=2.6,C=Object.fromEntries(Object
 
 // four seated figures on gold for the pendentives: 2 x 2 cells, each 4.6 m wide and 3.25 m high, in 14 mm stones
 export const PEND=[4.6,3.25];
-export function pendentives(){const W=328,H=232,k=LOW?2:3,names=['LIBERTY','COMMERCE','LABOUR','ART'],robe=[['#1f6a48','#8b2f22'],['#29506f','#b7772a'],['#7d3324','#3e6a3c'],['#5b3f6e','#2f7a6a']],small=canvas(W*2,H*2),g=small.getContext('2d'),r=rng(123);
+export function pendentives(){const W=328,H=232,k=PHONE?1:LOW?2:3,names=['LIBERTY','COMMERCE','LABOUR','ART'],robe=[['#1f6a48','#8b2f22'],['#29506f','#b7772a'],['#7d3324','#3e6a3c'],['#5b3f6e','#2f7a6a']],small=canvas(W*2,H*2),g=small.getContext('2d'),r=rng(123);
   for(let i=0;i<4;i++){g.save();g.translate(i%2*W,(i>>1)*H);g.beginPath();g.rect(0,0,W,H);g.clip();g.fillStyle='#b98a2f';g.fillRect(0,0,W,H);const m=W/2,[c1,c2]=robe[i],ell=(x,y,a,b,c,t=0)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,a,b,t,0,TAU);g.fill()},line=(c,w,P)=>{g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(P[0],P[1]);if(P.length>4)for(let q=2;q<P.length-1;q+=4)g.quadraticCurveTo(P[q],P[q+1],P[q+2],P[q+3]);else g.lineTo(P[2],P[3]);g.stroke()};
     // curling foliage either side
     for(const s of[-1,1]){line('#2c5a34',4,[m+s*24,H-52,m+s*62,H-92,m+s*86,60]);line('#2c5a34',3,[m+s*86,60,m+s*128,40,m+s*132,74,m+s*122,92,m+s*106,76]);line('#2c5a34',3,[m+s*62,H-108,m+s*92,H-120,m+s*94,H-94]);for(let q=0;q<13;q++){const t=q/12,x=m+s*(28+66*t+34*t*t),y=H-60-118*t;ell(x+(q%2?7:-7),y+(q%3)*2,7,3.4,q%2?'#3f7a44':'#2f6a48',s*(q%2?.6:-.9))}for(const[x,y]of[[114,78],[92,104],[70,60]])for(let q=0;q<5;q++)ell(m+s*x+Math.cos(q*TAU/5)*5,y+Math.sin(q*TAU/5)*5,3.6,3.6,q%2?'#a8402c':'#d8c9a0')}

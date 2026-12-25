@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {SLOPE,N0,Grime,LOW} from './kit.js';import {PITCH,NB} from './dims.js';
 import {bakeHook,inSet} from './lightmap.js';
-import {ct,roomAtlas,dressAtlas,decals} from './tex.js';import * as MO from './mosaic.js';
+import {ct,roomAtlas,dressAtlas,decals} from './tex.js';import * as MO from './mosaic.js';import {PHONE} from './quality.js';import {upright,paint} from './phone.js';
 // uniforms shared by every patched material. uGr = weathering atlas, uWf = curtains and blinds
 const v4=n=>Array.from({length:n},()=>new T.Vector4());
 export const CAPS=14;
@@ -86,13 +86,15 @@ vec3 lamps(vec3 p,vec3 n){vec3 o=vec3(0.);${arc?`
 
 // returns {street:{name:material}, arcade:{name:material}}; `signTex` is the finished sign atlas
 // Emitters: basic, goods, win, sign. See-through: glass, pane, roofglass, and the lit alpha layers decal and gilt.
+// relief and gloss that nobody could make out on a phone: iron and cloth
+const NONE=['metaln','metalr'];
 export async function makeMaterials({load,signTex,arcadeSignTex=signTex}){
-  const L=(n,rep,c='dnr')=>Promise.all([...c].map(k=>load('arch-'+n+'_'+k+'.webp',k==='d'?1:0,rep)));
-  const[b1,b2,b3,as,re,gr,sl,fl,wo,me,fg,oa,ob,fbn,photo,leak,fig]=await Promise.all([L('brick',1.42),L('brickv',2.86),L('brickp',1.05),L('ashlar',2),L('render',2),L('granite',1.8),L('slate',2.4),L('floor',1.9),L('wood',.9),L('metal',1.1,'nr'),L('flags',0),L('orna',0,'nr'),L('ornb',0,'nr'),load('arch-fabric_n.webp',0,.12),load('arch-photo.webp',1),load('arch-leak.webp',0),load('arch-fig.webp',1)]);const figN=fbn.clone();figN.repeat.set(34,23);
-  U.uNz.value=noiseTex();U.uGr.value=Grime.paint(leak.image);U.uWf.value=ct(dressAtlas(),true,false);const rA=ct(roomAtlas(),true,false),dec=ct(decals(photo.image),true,false);
+  const L=(n,rep,c='dnr')=>Promise.all([...c].map(k=>PHONE&&NONE.includes(n+k)?null:load('arch-'+n+'_'+k+'.webp',k==='d'?1:0,rep)));
+  const[b1,b2,b3,as,re,gr,sl,fl,wo,me,fg,oa,ob,fbn,photo,leak,fig]=await Promise.all([L('brick',1.42),L('brickv',2.86),L('brickp',1.05),L('ashlar',2),L('render',2),L('granite',1.8),L('slate',2.4),L('floor',1.9),L('wood',.9),L('metal',1.1,'nr'),L('flags',0),L('orna',0,'nr'),L('ornb',0,'nr'),PHONE?null:load('arch-fabric_n.webp',0,.12),load('arch-photo.webp',1),load('arch-leak.webp',0),load('arch-fig.webp',1)]);const figN=fbn&&fbn.clone();figN?.repeat.set(34,23);const show=PHONE?await upright('assets/tex-m/arch-photo-up.webp'):photo.image;
+  U.uNz.value=noiseTex();U.uGr.value=Grime.paint(leak.image);U.uWf.value=ct(dressAtlas(),true,false);const rA=ct(roomAtlas(),true,false),dec=ct(decals(show),true,false);if(PHONE)show.close();
   const std=(o,p)=>patch(new T.MeshStandardMaterial({vertexColors:true,...o}),p),V=(x)=>new T.Vector2(x,x),RC=new T.Color(1.9,1.95,1.95),S=(t,n=1)=>({...(t===re?{color:RC}:t===as?{color:new T.Color(1.25,1.25,1.3)}:{}),map:t[0],normalMap:t[1],normalScale:V(n),roughnessMap:t[2],aoMap:t[2],roughness:1});
-  const mar=MO.marble(),ter=MO.terrazzo(),tes=MO.tesserae(),teN=MO.tesseraeNormal(),rou=MO.roundel(),pen=MO.pendentives(),peN=teN.clone();peN.repeat.set(7,5);
-  const mk=(arc,own=null)=>{const P=(kind,d=.35,rust=0)=>({arc,dirt:d,kind,rust,own});const wt=o=>({color:new T.Color(3,3,3),map:wo[0],normalMap:wo[1],normalScale:V(.2),roughnessMap:wo[2],...o}),mt=o=>({normalMap:me[0],normalScale:V(.35),roughnessMap:me[1],...o});return{
+  const mar=MO.marble(),ter=MO.terrazzo(),tes=MO.tesserae(),teN=MO.tesseraeNormal(),rou=MO.roundel(),pen=MO.pendentives(),peN=paint(teN.clone());peN.repeat.set(7,5);
+  const mk=(arc,own=null)=>{const P=(kind,d=.35,rust=0)=>({arc,dirt:d,kind,rust,own});const wt=o=>({color:new T.Color(3,3,3),map:wo[0],normalMap:wo[1],normalScale:V(.2),roughnessMap:wo[2],...o}),mt=o=>PHONE?{...o,roughness:o.roughness*.51}:({normalMap:me[0],normalScale:V(.35),roughnessMap:me[1],...o});return{
     brick:std(S(b1,1),P('brick',.34)),brickv:std(S(b2,1.15),P('brick',.48)),brickp:std(S(b3,1),P('brick',.5)),
     brickw:std({...S(b3,1.1),color:RC,map:re[0]},P('plaster',.4)),
     stone:std({...S(re,.8)},P('stone',.62)),terra:std({...S(re,.6)},P('stone',.42)),ash:std({...S(as,1.3),roughness:.95},P('stone',.62)),render:std(S(re,.7),P('plaster',.6)),plaster:std(S(re,.55),P('plaster',.42)),
