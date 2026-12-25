@@ -91,3 +91,12 @@ texel, which take most of the final time.
 
 - The page's `low` mode (phones) builds different geometry, so most of its meshes use the probe fallback. Paving keeps its lightmap.
 - People and other moving things receive baked light but cast none of their shadows into it.
+
+## Phones
+
+Phones load smaller copies: `assets/bake-m`, `bake-city-m`, `tex-m` and `life-m`. After every bake, or a change to a source picture, run
+
+```
+node tools/phonematch.mjs && node tools/phoneassets.mjs
+node tools/phonemem.mjs --city          # what the page then asks of a phone
+```
