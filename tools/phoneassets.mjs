@@ -5,10 +5,10 @@ const A='assets/',on=k=>process.argv.length<3||process.argv.includes(k),mk=d=>{f
 const pic=(from,to,vf,q)=>execFileSync(ffmpeg,['-v','error','-y','-i',from,'-vf',vf,'-c:v','libwebp','-compression_level','6','-quality',String(q),'-frames:v','1',to]);
 // ---- wall, floor and shop pictures. Upside down already (first row = bottom), because a decoded bitmap cannot be flipped on its way to the graphics chip
 if(on('tex')){mk('tex-m');const W={'arch-photo':[1536,1536],'arch-fig':[1152,768],'arch-flags_d':[768,1024],'arch-flags_n':[768,1024],'arch-flags_r':[192,256],'pavement_04_d':[1024,1024],'pavement_04_n':[1024,1024],'atmos-pavement_04':[512,512],'atmos-concrete_floor_worn_001':[512,512]};
- for(const f of fs.readdirSync(A+'tex')){const n=f.replace(/\.\w+$/,'');if(!/^arch-.*webp$|^pavement_04_[dn]|^atmos-(pav|con)/.test(f)||/arch-(metal|fabric|leak)/.test(n))continue;const[w,h]=W[n]||(/_r$/.test(n)?[256,256]:[512,512]);
+ for(const f of fs.readdirSync(A+'tex')){const n=f.replace(/\.\w+$/,'');if(!/^arch-.*webp$|^pavement_04_[dn]|^atmos-(pav|con)/.test(f)||/arch-(metal|fabric)/.test(n))continue;const[w,h]=W[n]||(/_r$/.test(n)?[256,256]:[512,512]);
   pic(A+'tex/'+f,A+`tex-m/${n}.webp`,`scale=${w}:${h}:flags=area,vflip`,/_n$/.test(n)?88:82)}
  // the right way up: these are drawn into other pictures
- pic(A+'tex/arch-leak.webp',A+'tex-m/arch-leak.webp','scale=512:512:flags=area',85);pic(A+'tex/arch-photo.webp',A+'tex-m/arch-photo-up.webp','scale=1024:1024:flags=area',78);console.log('tex-m',kb('tex-m'))}
+ pic(A+'tex/arch-leak.webp',A+'tex-m/arch-leak-up.webp','scale=512:512:flags=area',85);pic(A+'tex/arch-photo.webp',A+'tex-m/arch-photo-up.webp','scale=1024:1024:flags=area',78);console.log('tex-m',kb('tex-m'))}
 // ---- people and props
 if(on('life')){mk('life-m');const S={body:512,head:256,hair:256};
  for(const f of fs.readdirSync(A+'life')){const m=f.match(/^[MF]\d\d_(body|head|hair)\.webp$/);if(m||/^(coat\d|knit)\.webp$/.test(f)){const s=m?S[m[1]]:256;pic(A+'life/'+f,A+'life-m/'+f,`scale=${s}:${s}:flags=area`,82)}}

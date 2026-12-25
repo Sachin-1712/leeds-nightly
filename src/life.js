@@ -6,7 +6,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {patch,U} from './materials.js';
 import {applySH} from './lightmap.js';
 import {SLOPE} from './kit.js';
-import {cfg,PHONE as ONPHONE,CROWD} from './quality.js';import {picture,settle} from './phone.js';
+import {cfg,PHONE as ONPHONE,CROWD} from './quality.js';import {picture,settle,turn} from './phone.js';
 import {loadMotion,measure,plant} from './gait.js';
 import {streetDetails,umbrella,winterKit,distantCrowd,outerwear} from './lifeDetails.js';
 
@@ -57,7 +57,7 @@ export async function addLife(ctx){
    return m;
  }
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
- const path=f=>url('life/'+f),small=f=>url('life-m/'+f),model=async f=>(await loader.loadAsync((ONPHONE&&scans.includes(f)?small:path)(f+'.glb'))).scene;
+ const path=f=>url('life/'+f),small=f=>url('life-m/'+f),read=async f=>(await loader.loadAsync((ONPHONE&&scans.includes(f)?small:path)(f+'.glb'))).scene,model=ONPHONE?f=>turn(async()=>{const g=await read(f);settle(g);return g}):read;
  const image=async(f,size,srgb)=>{if(ONPHONE)return picture(small(f+'.webp'),{srgb});const b=await(await fetch(path(f+'.webp'))).blob(),i=await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',...(size?{resizeWidth:size,resizeHeight:size,resizeQuality:'high'}:{})}),t=new T.Texture(i);t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=Math.min(8,cfg.aniso);t.needsUpdate=true;return t};
  const flatN=new T.DataTexture(new Uint8Array([128,128,40,255]),1,1);flatN.needsUpdate=true;
  const actors={},objects={},ids=ALL.slice(0,cfg.avatars),sz=cfg.tex<1024?cfg.tex:0;
@@ -72,7 +72,7 @@ export async function addLife(ctx){
      // surface detail for close-ups is fetched after the page is running
      if(!low)for(const k of['body','head'])A.nrm[k]={value:flatN};
    }),
-   ...scans.map(async id=>{objects[id]=await safe(model(id));if(ONPHONE&&objects[id])settle(objects[id])})
+   ...scans.map(async id=>{objects[id]=await safe(model(id))})
  ]).then(a=>a[0]);
  const clipOf=(A,k)=>A.clips[k]??=plant(motion.clips[k],motion.names,A.S);
  const west=(n,d)=>GP(ix(Wf,n)+d,n,0),east=(n,d)=>GP(ix(Ef,n)-d,n,0);

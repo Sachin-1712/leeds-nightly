@@ -2,7 +2,7 @@
 // Each vertex also carries `aux`: x,y = texel in the weathering atlas (see Grime), z = edge wear 0..1, w = 1 - stand-in shop light/4.
 import * as T from 'three';
 export const SLOPE=0.0415, N0=62;
-export {LOW} from './quality.js';import {LOW,PHONE} from './quality.js';import {Tight,Raw,BAKED,paint,thin} from './phone.js';
+export {LOW} from './quality.js';import {LOW,PHONE,LITE} from './quality.js';import {Tight,Raw,BAKED,paint} from './phone.js';
 export const groundY=n=>SLOPE*(n-N0);
 let seed=7; export const reseed=n=>{seed=n}; export const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
 export const rr=(a,b)=>a+(b-a)*rnd(); export const pick=a=>a[Math.floor(rnd()*a.length)];
@@ -11,7 +11,7 @@ const C=new Map(); const col=c=>{if(Array.isArray(c))return c;let k=C.get(c);if(
 // and the atlas is painted once with soot, rain streaks and damp under them. R soot, G running water, B damp/algae.
 export const makeGrime=(W=4096,H=2304)=>({W,H,x:4,y:4,rh:0,R:[],
   region(L,V,s=25){const k=s,w=Math.ceil(L*k)+4,h=Math.ceil(V*k)+4;if(this.x+w>this.W){this.x=4;this.y+=this.rh+4;this.rh=0}if(this.y+h>this.H){console.warn('grime atlas full: '+[...this.R.map(r=>r.w+'x'+r.h),w+'x'+h+'!'].join(' '));return null}const r={x:this.x,y:this.y,w,h,s:k,L,V,led:[],base:-99};this.x+=w+4;this.rh=Math.max(this.rh,h);this.R.push(r);return r},
-  paint(leak){const c=document.createElement('canvas'),q=LOW?.5:1;c.width=this.W*q;c.height=this.H*q;const g=c.getContext('2d');g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,this.W,this.H);
+  paint(leak){const c=document.createElement('canvas'),q=LITE?.25:PHONE?.375:LOW?.5:1;c.width=this.W*q;c.height=this.H*q;const g=c.getContext('2d');g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,this.W,this.H);
     const lw=leak.width,lh=leak.height,ch=[0,1,2].map(i=>{const k=document.createElement('canvas');k.width=lw;k.height=lh;const t=k.getContext('2d');t.drawImage(leak,0,0);const d=t.getImageData(0,0,lw,lh);for(let p=0;p<d.data.length;p+=4){const v=d.data[p+i];d.data[p]=i===0?255:0;d.data[p+1]=i===1?255:0;d.data[p+2]=i===2?255:0;d.data[p+3]=v}t.putImageData(d,0,0);return k});
     let s=11;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};
     for(const R of this.R){g.save();g.beginPath();g.rect(R.x,R.y,R.w,R.h);g.clip();g.globalCompositeOperation='lighter';const Y=v=>R.y+R.h-(v-R.v0)*R.s,X=u=>R.x+(u-R.u0)*R.s;
@@ -23,7 +23,7 @@ export const makeGrime=(W=4096,H=2304)=>({W,H,x:4,y:4,rh:0,R:[],
       // damp rising from the pavement, soot gathering high up
       {const y=Y(R.gnd+1.9);g.globalAlpha=.8;for(let x=0;x<R.L;x+=6)g.drawImage(ch[2],0,0,lw,lh,X(R.u0+x),y,6*R.s,1.9*R.s);g.globalAlpha=1;const l=g.createLinearGradient(0,Y(R.gnd+.9),0,Y(R.gnd));l.addColorStop(0,'rgba(0,0,170,0)');l.addColorStop(1,'rgba(40,60,190,1)');g.fillStyle=l;g.fillRect(R.x,Y(R.gnd+.9),R.w,.9*R.s)}
       g.restore()}
-    const t=new T.CanvasTexture(c);t.colorSpace=T.NoColorSpace;t.anisotropy=LOW?2:8;t.flipY=false;for(const k of ch)k.width=k.height=0;return paint(thin(t,true))}});
+    const t=new T.CanvasTexture(c);t.colorSpace=T.NoColorSpace;t.anisotropy=LOW?2:8;t.flipY=false;for(const k of ch)k.width=k.height=0;return paint(t)}});
 export const Grime=makeGrime();
 class Buf{constructor(){this.n=0;this.c=0;this.f={}}need(k){if(this.n+k<=this.c)return;const c=Math.max(3072,this.c*1.6|0,this.n+k);for(const[a,s,A]of[['p',3,Float32Array],['n_',3,Float32Array],['u',2,Float32Array],['k',3,Float32Array],['a',4,Uint16Array]]){const o=this[a],q=new A(c*s);if(o)q.set(o.subarray(0,this.n*s));this[a]=q}this.c=c}}
 // window.PROF={} before load collects thousands of triangles per calling function (tools/arch/prof.mjs)

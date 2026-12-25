@@ -4,7 +4,7 @@
 import * as T from 'three';import {PHONE,LITE} from './quality.js';
 // these meshes still match the bake and carry light-map coordinates, so they pass through applyBake() in full size first
 export const BAKED=new Set(['stone','paint','render','win','ash','floor','granite','brick','brickv','brickp','c','r','wall']);
-const BASIC=/^(basic|goods|sign|pane|roofglass|light)$/,NOUV=/^(gloss|leaf|basic|pane|roofglass|metal|iron|chrome|fab|light|r)$/,AUX=/^(brick[vpw]?|stone|terra|ash|render|plaster|granite|wood|paint|slate|ornb?|flags|win)$/;
+const BASIC=/^(basic|goods|sign|pane|roofglass|light)$/,NOUV=/^(gloss|leaf|basic|pane|roofglass|metal|iron|chrome|fab|light|r)$/,AUX=/^(brick[vpw]?|stone|terra|ash|render|plaster|granite|wood|paint|metal|iron|slate|ornb?|flags|win)$/;
 // colours are kept as square roots, which spends the few bits where the eye needs them. SQ = largest value; lamps go far beyond white and get 16 bits
 const SQ=n=>BASIC.test(n)?64:4;
 if(PHONE)T.ShaderChunk.color_vertex+='\n#if defined(SQCOL)&&defined(USE_COLOR)\nvColor.rgb*=vColor.rgb*SQCOL;\n#endif\n';
@@ -62,19 +62,19 @@ export function tighten(list){for(const m of list){const w=m.userData.raw;if(!w)
 // ---- pictures
 const drop=i=>{if(i?.close)i.close();else if(i?.tagName==='CANVAS')i.width=i.height=0;else if(i&&'src'in i)i.src=''};
 const stub=t=>{const s=t.source,i=s.data;if(!i||i.gone)return;s.data={width:i.width,height:i.height,gone:1};drop(i)};
-const free=t=>{R.initTexture(t);stub(t)};
-const bitmap=async u=>{const r=await fetch(u);if(!r.ok)throw Error('missing texture '+u);const b=await r.blob(),i=await createImageBitmap(b);if(!LITE||i.width<=512)return i;try{const s=await createImageBitmap(i,{resizeWidth:512,resizeHeight:Math.round(512*i.height/i.width),resizeQuality:'medium'});i.close();return s}catch{return i}};
+export const free=t=>{R.initTexture(t);stub(t)};
+// the numbers in the file, untouched: no colour matching to the screen, no multiplying by alpha
+const RAW={colorSpaceConversion:'none',premultiplyAlpha:'none'},LARGE=/arch-(photo|fig|flags_[dn])|pavement_04_[dn]/;
+const bitmap=async u=>{const r=await fetch(u);if(!r.ok)throw Error('missing texture '+u);const b=await r.blob();if(LITE&&LARGE.test(u))try{return await createImageBitmap(b,{...RAW,resizeWidth:512,resizeHeight:512,resizeQuality:'medium'})}catch{}return createImageBitmap(b,RAW)};
 // one after the other: ten decoded pictures at once are what a phone cannot take
-let line=Promise.resolve();const turn=f=>{const p=line.then(f);line=p.catch(()=>{});return p};
+let line=Promise.resolve();export const turn=f=>{const p=line.then(f);line=p.catch(()=>{});return p};
 export const picture=(u,{srgb,aniso=2,setup}={})=>turn(async()=>{const t=new T.Texture(await bitmap(u));t.flipY=false;t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=aniso;setup?.(t);t.needsUpdate=true;t.name=u.split('/').pop();free(t);return t});
 export const upright=u=>turn(()=>bitmap(u));
-// the wall and floor pictures. arch-leak stays readable: the weathering atlases are painted with it
-export const load=async(n,srgb,rep)=>{const b=n.replace(/\.\w+$/,''),u='assets/tex-m/'+b+'.webp';if(b==='arch-leak'){const i=await upright(u),t=new T.Texture(i);t.colorSpace=T.NoColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.flipY=false;t.needsUpdate=true;return t}return picture(u,{srgb,setup:t=>{if(rep)t.repeat.set(1/rep,1/rep)}})};
+// the wall and floor pictures. arch-leak comes twice: the texture for wet glass, and the right way up on `paper`, with which the weathering atlases are painted
+export const load=async(n,srgb,rep)=>{const b=n.replace(/\.\w+$/,''),u='assets/tex-m/'+b,t=await picture(u+'.webp',{srgb,setup:t=>{if(rep)t.repeat.set(1/rep,1/rep)}});if(b==='arch-leak')t.paper=await upright(u+'-up.webp');return t};
 // canvases painted by the page: kept on this list until sweep() has sent them off
 const painted=[];export const paint=t=>{if(PHONE)painted.push(t);return t};
 export const sweep=()=>{if(!PHONE)return;const L=painted.splice(0);for(const t of L)R.initTexture(t);for(const t of L)stub(t)};
 
-// white lettering on nothing needs no more than four bits a channel, soot and rain streaks five
-export const thin=(t,five)=>{if(PHONE){t.type=five?T.UnsignedShort5551Type:T.UnsignedShort4444Type;t.colorSpace=T.NoColorSpace;t.anisotropy=2}return t};
 // textures that came inside a model
 export const settle=root=>{if(!PHONE)return;const S=new Set();root.traverse(o=>{for(const m of[].concat(o.material||[]))for(const v of Object.values(m))if(v?.isTexture&&v.image&&!v.image.gone)S.add(v)});for(const t of S)R.initTexture(t);for(const t of S)stub(t)};

@@ -5,7 +5,7 @@ import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import {Pass,FullScreenQuad} from 'three/examples/jsm/postprocessing/Pass.js';
 import {FXAAShader} from 'three/examples/jsm/shaders/FXAAShader.js';
-import {U} from './materials.js';import {cfg} from './quality.js';import {makeHistory} from './ssr.js';
+import {U} from './materials.js';import {cfg,PHONE} from './quality.js';import {makeHistory} from './ssr.js';
 import {SLOPE,N0} from './kit.js';
 import {Wf,Ef,ix} from './street.js';
 
@@ -30,7 +30,7 @@ export async function makeSky({scene}){
 function drizzle(R,scene,lights,low){
   const top=new T.OrthographicCamera(-32,32,100,-100,.1,80);
   top.position.set(-45,55,-35);top.up.set(0,0,-1);top.lookAt(-45,0,-35);
-  const roof=new T.WebGLRenderTarget(low?512:1024,low?1536:3072,{depthTexture:new T.DepthTexture(4,4)});
+  const roof=new T.WebGLRenderTarget(low?512:1024,low?1536:3072,{...(PHONE?{format:T.RedFormat}:{}),depthTexture:new T.DepthTexture(4,4)});
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide});
   const saved=scene.overrideMaterial;scene.overrideMaterial=depth;
   R.setRenderTarget(roof);R.render(scene,top);R.setRenderTarget(null);scene.overrideMaterial=saved;

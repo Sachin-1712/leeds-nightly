@@ -1,12 +1,12 @@
-import * as T from 'three'; import {rnd,rr,pick} from './kit.js';import {PHONE,LITE} from './quality.js';import {paint,thin} from './phone.js';
+import * as T from 'three'; import {rnd,rr,pick} from './kit.js';import {PHONE,LITE} from './quality.js';import {paint} from './phone.js';
 // q = share of the size it is really painted at; the drawing code does not notice
 export const Q=LITE?.25:PHONE?.5:1;export const cv=(w,h,f,q=1)=>{const c=document.createElement('canvas');c.width=w*q;c.height=h*q;const g=c.getContext('2d');if(q!==1)g.scale(q,q);f(g,w,h);return c};
 export const ct=(c,srgb=true,rep=true)=>{const t=new T.CanvasTexture(c);t.colorSpace=srgb?T.SRGBColorSpace:T.NoColorSpace;if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=PHONE?2:8;return paint(t)};
 // one atlas holds every painted sign
-export class Signs{constructor(H=3072){this.H=H;this.c=cv(4096,H,()=>{},Q);this.g=this.c.getContext('2d');this.x=4;this.y=4;this.m=new Map()}
+export class Signs{constructor(H=3072){this.H=H;this.c=cv(4096,H,()=>{},PHONE&&!LITE?.4375:Q);this.g=this.c.getContext('2d');this.x=4;this.y=4;this.m=new Map()}
   text(s,font='600 100px Arial,Helvetica,sans-serif',ls=0){const k=s+font+ls;if(this.m.has(k))return this.m.get(k);const g=this.g;g.font=font;g.letterSpacing=ls+'px';const w=Math.ceil(g.measureText(s).width)+16,h=136;
     if(this.x+w>4090){this.x=4;this.y+=h+4;if(this.y+h>this.H)console.warn('sign atlas full:',s)}g.fillStyle='#fff';g.textBaseline='middle';g.fillText(s,this.x+8,this.y+h/2);const r={u0:this.x/4096,u1:(this.x+w)/4096,v0:1-(this.y+h)/this.H,v1:1-this.y/this.H,a:w/h};this.x+=w+4;this.m.set(k,r);return r}
-  tex(){return thin(ct(this.c,true,false))}}
+  tex(){return ct(this.c,true,false)}}
 export function sign(K,S,s,u,v,h,w,c,font,ls,mat='sign',maxW){const r=S.text(s,font,ls);let H=h*1.36,W=H*r.a;if(maxW&&W>maxW){H*=maxW/W;W=maxW}
   K.quad(mat,[u-W/2,v-H/2,w],[u+W/2,v-H/2,w],[u+W/2,v+H/2,w],[u-W/2,v+H/2,w],[[r.u0,r.v0],[r.u1,r.v0],[r.u1,r.v1],[r.u0,r.v1]],c)}
 // Rooms behind upper windows, 4 x 2 cells of 512: top row unlit rooms at dusk, bottom row lit ones

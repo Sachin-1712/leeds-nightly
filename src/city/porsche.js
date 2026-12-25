@@ -8,7 +8,7 @@
 //   dash({mph,rpm,gear,mode,odo,time,range}) sets the instruments. The dial face is painted once; needle, speed, gear, boost and clock are drawn by the shader, so a call costs next to nothing
 //   lod(metres to camera) picks the detail level; call each frame or a few times a second
 import * as T from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {PHONE} from '../quality.js';import {free} from '../phone.js';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {applySH as SH} from '../lightmap.js';
 export const DIMS={length:4.553,width:1.852,height:1.296,wheelbase:2.45,trackF:1.587,trackR:1.557,rF:.340,rR:.361,wF:.245,wR:.315,front:2.262,rear:-2.291,clearance:.11,massKg:1595,mirrorWidth:2.033};
@@ -21,7 +21,7 @@ function beads(N=512){const h=new Float32Array(N*N);let s=11;const r=()=>(s=s*16
 export async function loadPorsche(ctx={}){
  const applySH=ctx.applySH||SH,url=ctx.url||(p=>'assets/'+p),low=!!ctx.low,D=DIMS,V3=T.Vector3;
  const gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url('city/porsche.glb'));
- const atlas=await new T.TextureLoader().loadAsync(url('city/porsche_atlas.webp'));atlas.flipY=false;atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8;
+ const atlas=await new T.TextureLoader().loadAsync(url('city/porsche_atlas.webp'));atlas.flipY=false;atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8;if(PHONE&&ctx.R)free(atlas);
  const root=new T.Group();root.name='porsche';
  const U={uWet:{value:1},uBead:{value:low?null:beads()},uGlow:{value:c3(0)},uEm:{value:Array.from({length:16},()=>new T.Color(0))},uCo:{value:Array.from({length:16},()=>new T.Color(.2,.2,.2))},uSw:{value:new T.Vector2()}};
  if(ctx.U?.uNear)U.uNear=ctx.U.uNear;
@@ -64,7 +64,7 @@ export async function loadPorsche(ctx={}){
  const glass=glassOf('gl',.14),glassT=glassOf('gt',.52),lens=glassOf('ln',.05,{ior:1.40,specularIntensity:.4});
  const atl=new T.MeshStandardMaterial({map:atlas,roughness:.35,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,emissive:0xffffff,emissiveMap:atlas,emissiveIntensity:.05});
  // instruments
- const cv=document.createElement('canvas');cv.width=1024;cv.height=1024;const g=cv.getContext('2d'),scr=new T.CanvasTexture(cv);scr.flipY=false;scr.colorSpace=T.SRGBColorSpace;scr.anisotropy=8;
+ const cv=document.createElement('canvas');cv.width=cv.height=PHONE?512:1024;const g=cv.getContext('2d');if(PHONE)g.scale(.5,.5);const scr=new T.CanvasTexture(cv);scr.flipY=false;scr.colorSpace=T.SRGBColorSpace;scr.anisotropy=8;
  // what moves is not painted: sending the canvas to the graphics chip took 15 ms each time. The shader sets letters from a row of samples under the centre screen, and draws the needle
  const DU={uNd:{value:new T.Vector2(-1,0)},uGa:{value:Array.from({length:13},()=>new T.Vector4())},uGs:{value:Array.from({length:13},()=>new T.Vector2())}};
  const screen=patch(new T.MeshBasicMaterial({map:scr,color:c3(0xffffff,1.1)}),'screen',s=>{Object.assign(s.uniforms,DU);s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec2 uNd,uGs[13];uniform vec4 uGa[13];')

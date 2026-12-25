@@ -1,7 +1,7 @@
 // Screen-space reflections for standing water, guided by the planar mirror. The mirror knows how far away the reflected thing is but is a
 // low-resolution picture of one flat plane; the last frame is sharp and knows the real slope. So: take the distance from the mirror, step along
 // the true reflected ray, look it up in the last frame. Off screen or hidden there: keep the mirror. OWNER: lead
-import * as T from 'three';import {U} from './materials.js';import {cfg} from './quality.js';
+import * as T from 'three';import {U} from './materials.js';import {cfg,PHONE} from './quality.js';
 Object.assign(U,{uPv:{value:null},uPvM:{value:new T.Matrix4()},uPvOn:{value:0},uCarI:{value:new T.Matrix4()},uCarB:{value:new T.Matrix4()},uCarOn:{value:0}});
 export const SSR_GLSL=`
 #if defined(SSR)&&SSR>0
@@ -30,7 +30,7 @@ export function makeHistory(R){
   fragmentShader:'varying vec2 v;uniform sampler2D c,z;uniform vec2 nf;void main(){float d=texture2D(z,v).r*2.-1.;vec3 q=texture2D(c,v).rgb;if(!(dot(q,vec3(1.))<1e6))q=vec3(0.);gl_FragColor=vec4(q,2.*nf.x*nf.y/(nf.y+nf.x-d*(nf.y-nf.x)));}'});
  const q=new T.Mesh(new T.PlaneGeometry(2,2),m);q.frustumCulled=false;scene.add(q);const now=new T.Matrix4(),was=new T.Matrix4(),inv=new T.Matrix4();let had=false;
  U.uPv.value=rt.texture;
- return{rt,size(w,h){const k=cfg.ssrScale||1;rt.setSize(Math.max(4,Math.round(w*k)),Math.max(4,Math.round(h*k)));U.uPvOn.value=0},
+ return{rt,size(w,h){if(PHONE)return;const k=cfg.ssrScale||1;rt.setSize(Math.max(4,Math.round(w*k)),Math.max(4,Math.round(h*k)));U.uPvOn.value=0},
   // before drawing: where the driven car was in the last frame. car = its Object3D or null
   car(o){if(!o||!cfg.ssr){U.uCarOn.value=0;had=false;return}now.copy(o.matrixWorld);U.uCarI.value.copy(now).invert();U.uCarB.value.multiplyMatrices(had?was:now,U.uCarI.value);was.copy(now);had=true;U.uCarOn.value=1},
   keep(hdr,view){if(!cfg.ssr){U.uPvOn.value=0;return}m.uniforms.c.value=hdr.texture;m.uniforms.z.value=hdr.depthTexture;m.uniforms.nf.value.set(view.near,view.far);const tm=R.toneMapping;R.toneMapping=T.NoToneMapping;R.setRenderTarget(rt);R.render(scene,cam);R.toneMapping=tm;
