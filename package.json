@@ -1,6 +1,6 @@
 {
   "name": "leeds-after-dark",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "description": "A walkable Leeds city centre in the browser, built with three.js",
   "private": true,
   "license": "MIT",
