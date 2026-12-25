@@ -44,7 +44,7 @@ export async function buildCity({R,scene,cam,load,url,cfg,low,G0,district,U,ligh
   M.sign.color.setScalar(NEON);const rain=cityRain(U,low);rain.visible=false;scene.add(rain);
   const solids=LP.solid,ctx={T,scene,R,cam,load,url,cfg,low,light:lit.baked?lit:light,applySH,terrain,U,solids};
   progress(.75,'Bringing in the traffic');const traffic=makeTraffic&&on('traffic')?await makeTraffic(ctx):null;ctx.traffic=traffic;
-  progress(.85,'Fetching the car');const car=loadPorsche&&on('car')?await loadPorsche(ctx):null;ctx.car=car;
+  progress(.85,'Finishing the street');const car=loadPorsche&&on('car')?await loadPorsche(ctx):null;ctx.car=car;
   const statics=[...st,...gd.meshes];for(const m of statics){m.updateMatrixWorld();if(!(PHONE&&m.geometry.boundingSphere))m.geometry.computeBoundingSphere()}
   for(const m of st)markFine(m);for(const m of st)if(/^(decal|gilt|chrome|photo|leaf|fab|floor|floorfix|gloss)$/.test(m.name))m.layers.set(1);
   sweep();for(const m of early)m.visible=true;rain.visible=true;
